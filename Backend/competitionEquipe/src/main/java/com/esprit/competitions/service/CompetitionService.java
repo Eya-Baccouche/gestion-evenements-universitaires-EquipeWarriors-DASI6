@@ -2,8 +2,10 @@ package com.esprit.competitions.service;
 
 import com.esprit.competitions.client.EvenementClient;
 import com.esprit.competitions.dto.CompetitionDTO;
+import com.esprit.competitions.dto.CompetitionTermineeEvent;
 import com.esprit.competitions.dto.EvenementDTO;
 import com.esprit.competitions.entity.*;
+import com.esprit.competitions.producer.CompetitionProducer;
 import com.esprit.competitions.repository.CompetitionRepository;
 import com.esprit.competitions.repository.EquipeRepository;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,6 +25,7 @@ public class CompetitionService {
     private final CompetitionRepository competitionRepository;
     private final EquipeRepository equipeRepository;
     private final EvenementClient evenementClient;
+    private final CompetitionProducer competitionProducer;
 
     public List<Competition> getAllCompetitions() {
         return competitionRepository.findAll();
@@ -72,12 +76,29 @@ public class CompetitionService {
 
         Long equipeGagnanteId = null;
         String nomEquipeGagnante = null;
+        List<Long> participantIds = new ArrayList<>();
 
         if (!equipesClassees.isEmpty()) {
             Equipe gagnante = equipesClassees.get(0);
             equipeGagnanteId = gagnante.getId();
             nomEquipeGagnante = gagnante.getNom();
+            participantIds = gagnante.getMembres().stream()
+                    .map(MembreEquipe::getUserId)
+                    .toList();
         }
+        // 1. Préparer l'objet JSON à envoyer à RabbitMQ
+        CompetitionTermineeEvent event = CompetitionTermineeEvent.builder()
+                .competitionId(competition.getId())
+                .titre(competition.getTitre())
+                .evenementId(competition.getEvenementId())
+                .dateCloture(LocalDateTime.now())
+                .equipeGagnanteId(equipeGagnanteId)
+                .nomEquipeGagnante(nomEquipeGagnante)
+                .participantIds(participantIds)
+                .build();
+
+// 2. Publier dans RabbitMQ (asynchrone : ne bloque pas la réponse)
+        competitionProducer.envoyerCompetitionGagnee(event);
 
         log.info("Compétition '{}' (ID: {}) clôturée avec succès. Vainqueur: '{}' (ID: {})",
                 competition.getTitre(), competition.getId(), nomEquipeGagnante, equipeGagnanteId);
