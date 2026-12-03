@@ -1,6 +1,8 @@
 package com.esprit.competitions.service;
 
+import com.esprit.competitions.client.EvenementClient;
 import com.esprit.competitions.dto.CompetitionDTO;
+import com.esprit.competitions.dto.EvenementDTO;
 import com.esprit.competitions.entity.*;
 import com.esprit.competitions.repository.CompetitionRepository;
 import com.esprit.competitions.repository.EquipeRepository;
@@ -19,6 +21,7 @@ public class CompetitionService {
 
     private final CompetitionRepository competitionRepository;
     private final EquipeRepository equipeRepository;
+    private final EvenementClient evenementClient;
 
     public List<Competition> getAllCompetitions() {
         return competitionRepository.findAll();
@@ -80,5 +83,18 @@ public class CompetitionService {
                 competition.getTitre(), competition.getId(), nomEquipeGagnante, equipeGagnanteId);
 
         return competition;
+    }
+
+    public List<EvenementDTO> getAllEvenements() {
+        return evenementClient.findAll();
+    }
+
+    public EvenementDTO getEvenementById(Long id) {
+        return evenementClient.findById(id);
+    }
+
+    public EvenementDTO getEvenementOfCompetition(Long competitionId) {
+        Competition competition = getCompetitionById(competitionId);
+        return evenementClient.findById(competition.getEvenementId());
     }
 }
