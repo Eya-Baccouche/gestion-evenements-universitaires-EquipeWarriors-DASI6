@@ -10,9 +10,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RabbitMQConfig {
 
-    public static final String EXCHANGE = "feedback.exchange";
-    public static final String QUEUE_AVIS = "avis.depose.queue";
-    public static final String ROUTING_AVIS = "avis.depose";
+    public static final String EXCHANGE = "evenements";
+    public static final String QUEUE_AVIS = "fidelite.queue";
+    public static final String ROUTING_AVIS = "avis.envoye";
 
     @Bean
     public TopicExchange feedbackExchange() {
