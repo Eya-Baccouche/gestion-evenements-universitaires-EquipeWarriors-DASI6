@@ -4,6 +4,7 @@ import com.esprit.competitions.client.EvenementClient;
 import com.esprit.competitions.dto.CompetitionDTO;
 import com.esprit.competitions.dto.CompetitionTermineeEvent;
 import com.esprit.competitions.dto.EvenementDTO;
+import com.esprit.competitions.dto.InscriptionDTO;
 import com.esprit.competitions.entity.*;
 import com.esprit.competitions.producer.CompetitionProducer;
 import com.esprit.competitions.repository.CompetitionRepository;
@@ -127,5 +128,10 @@ public class CompetitionService {
     public EvenementDTO getEvenementOfCompetition(Long competitionId) {
         Competition competition = getCompetitionById(competitionId);
         return evenementClient.findById(competition.getEvenementId());
+    }
+
+    public InscriptionDTO verifierInscriptionEtudiant(Long competitionId, Long etudiantId) {
+        Competition competition = getCompetitionById(competitionId);
+        return evenementClient.verifierInscription(competition.getEvenementId(), etudiantId);
     }
 }

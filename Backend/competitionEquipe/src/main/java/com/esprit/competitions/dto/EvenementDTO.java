@@ -13,9 +13,12 @@ public class EvenementDTO {
     private String titre;
     private String description;
     private String type;
-    private LocalDateTime date;
+    private LocalDateTime dateDebut;
+    private LocalDateTime dateFin;
     private Long salleId;
+    private Long organisateurId;
     private Integer capacite;
     private String statut;
+    private Boolean materielRestitue;
     private long nombreInscrits;
 }

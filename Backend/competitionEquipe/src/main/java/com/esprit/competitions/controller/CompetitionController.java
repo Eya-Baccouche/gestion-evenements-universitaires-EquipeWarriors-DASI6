@@ -2,6 +2,7 @@ package com.esprit.competitions.controller;
 
 import com.esprit.competitions.dto.CompetitionDTO;
 import com.esprit.competitions.dto.EvenementDTO;
+import com.esprit.competitions.dto.InscriptionDTO;
 import com.esprit.competitions.entity.Competition;
 import com.esprit.competitions.service.CompetitionService;
 import feign.FeignException;
@@ -51,9 +52,13 @@ public class CompetitionController {
     public ResponseEntity<?> createCompetition(@Valid @RequestBody CompetitionDTO dto) {
         try {
             competitionService.getEvenementById(dto.getEvenementId());
-        } catch (FeignException.NotFound ex) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body("Événement introuvable avec l'ID : " + dto.getEvenementId());
+        } catch (FeignException ex) {
+            if (ex.status() == 404 || ex.status() == 500) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body("Événement introuvable avec l'ID : " + dto.getEvenementId());
+            }
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("Impossible de contacter le microservice Événements.");
         }
         return new ResponseEntity<>(competitionService.createCompetition(dto), HttpStatus.CREATED);
     }
@@ -71,5 +76,22 @@ public class CompetitionController {
     @GetMapping("/{id}/evenement")
     public EvenementDTO getEvenementOfCompetition(@PathVariable("id") Long id) {
         return competitionService.getEvenementOfCompetition(id);
+    }
+
+    @GetMapping("/{id}/inscriptions/{etudiantId}")
+    public ResponseEntity<?> verifierInscriptionEtudiant(
+            @PathVariable("id") Long competitionId,
+            @PathVariable("etudiantId") Long etudiantId) {
+        try {
+            InscriptionDTO inscription = competitionService.verifierInscriptionEtudiant(competitionId, etudiantId);
+            return ResponseEntity.ok(inscription);
+        } catch (FeignException ex) {
+            if (ex.status() == 404 || ex.status() == 500) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body("Aucune inscription trouvée pour l'étudiant " + etudiantId + " sur l'événement associé.");
+            }
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("Impossible de contacter le microservice Événements.");
+        }
     }
 }
