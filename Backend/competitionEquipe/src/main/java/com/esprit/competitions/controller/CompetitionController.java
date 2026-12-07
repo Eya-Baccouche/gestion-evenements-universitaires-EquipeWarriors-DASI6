@@ -39,8 +39,12 @@ public class CompetitionController {
     }
 
     @PutMapping("/{id}/cloturer")
-    public ResponseEntity<Competition> cloturerCompetition(@PathVariable Long id) {
-        return ResponseEntity.ok(competitionService.cloturerCompetition(id));
+    public ResponseEntity<?> cloturerCompetition(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(competitionService.cloturerCompetition(id));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
+        }
     }
 
     @PostMapping
