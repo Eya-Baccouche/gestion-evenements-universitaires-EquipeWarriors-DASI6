@@ -6,6 +6,7 @@ import com.universite.evenements.entity.Evenement;
 import com.universite.evenements.entity.Inscription;
 import com.universite.evenements.enums.StatutEvenement;
 import com.universite.evenements.enums.StatutInscription;
+import com.universite.evenements.messaging.EvenementEventProducer;
 import com.universite.evenements.repository.EvenementRepository;
 import com.universite.evenements.repository.InscriptionRepository;
 import com.universite.evenements.service.InscriptionService;
@@ -22,6 +23,7 @@ public class InscriptionServiceImpl implements InscriptionService {
 
     private final InscriptionRepository inscriptionRepository;
     private final EvenementRepository evenementRepository;
+    private final EvenementEventProducer evenementEventProducer;
 
     @Override
     public InscriptionResponse inscrire(Long evenementId, InscriptionRequest request) {
@@ -48,7 +50,9 @@ public class InscriptionServiceImpl implements InscriptionService {
         inscription.setEvenement(evenement);
         inscription.setParticipantId(request.getParticipantId());
 
-        return toResponse(inscriptionRepository.save(inscription));
+        Inscription saved = inscriptionRepository.save(inscription);
+        evenementEventProducer.publierInscriptionValidee(saved);
+        return toResponse(saved);
     }
 
     @Override
@@ -67,6 +71,16 @@ public class InscriptionServiceImpl implements InscriptionService {
     @Transactional(readOnly = true)
     public InscriptionResponse getById(Long id) {
         return toResponse(findOrThrow(id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public InscriptionResponse getByEvenementAndParticipant(Long evenementId, Long participantId) {
+        Inscription inscription = inscriptionRepository
+                .findByEvenementIdAndParticipantId(evenementId, participantId)
+                .orElseThrow(() -> new RuntimeException(
+                        "Inscription introuvable pour l'événement " + evenementId + " et le participant " + participantId));
+        return toResponse(inscription);
     }
 
     @Override
@@ -93,9 +107,13 @@ public class InscriptionServiceImpl implements InscriptionService {
                 .participantId(i.getParticipantId())
                 .statut(i.getStatut())
                 .date(i.getDate())
+                .qrCode(i.getQrCode())
+                .present(i.getPresent())
+                .dateCheckIn(i.getDateCheckIn())
                 .evenementId(e != null ? e.getId() : null)
                 .evenementTitre(e != null ? e.getTitre() : null)
-                .evenementDate(e != null ? e.getDate() : null)
+                .evenementDateDebut(e != null ? e.getDateDebut() : null)
+                .evenementDateFin(e != null ? e.getDateFin() : null)
                 .build();
     }
 }

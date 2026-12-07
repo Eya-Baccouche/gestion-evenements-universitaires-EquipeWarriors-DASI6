@@ -1,6 +1,7 @@
 package com.universite.evenements.dto;
 
 import com.universite.evenements.enums.TypeEvenement;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,12 +27,20 @@ public class EvenementRequest {
     @NotNull(message = "Le type est obligatoire")
     private TypeEvenement type;
 
-    @NotNull(message = "La date est obligatoire")
-    private LocalDateTime date;
+    @NotNull(message = "La date de début est obligatoire")
+    private LocalDateTime dateDebut;
+
+    @NotNull(message = "La date de fin est obligatoire")
+    private LocalDateTime dateFin;
 
     private Long salleId;
+
+    private Long organisateurId;
 
     @NotNull(message = "La capacité est obligatoire")
     @Min(value = 1, message = "La capacité doit être strictement positive")
     private Integer capacite;
+
+    @Valid
+    private DetailEvenementRequest detail;
 }

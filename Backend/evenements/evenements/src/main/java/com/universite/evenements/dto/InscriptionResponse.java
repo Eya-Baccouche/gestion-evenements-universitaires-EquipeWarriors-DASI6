@@ -16,7 +16,11 @@ public class InscriptionResponse {
     private Long participantId;
     private StatutInscription statut;
     private LocalDateTime date;
+    private String qrCode;
+    private Boolean present;
+    private LocalDateTime dateCheckIn;
     private Long evenementId;
     private String evenementTitre;
-    private LocalDateTime evenementDate;
+    private LocalDateTime evenementDateDebut;
+    private LocalDateTime evenementDateFin;
 }

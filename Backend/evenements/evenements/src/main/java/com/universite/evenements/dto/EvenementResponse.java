@@ -17,9 +17,13 @@ public class EvenementResponse {
     private String titre;
     private String description;
     private TypeEvenement type;
-    private LocalDateTime date;
+    private LocalDateTime dateDebut;
+    private LocalDateTime dateFin;
     private Long salleId;
+    private Long organisateurId;
     private Integer capacite;
     private StatutEvenement statut;
+    private Boolean materielRestitue;
     private long nombreInscrits;
+    private DetailEvenementResponse detail;
 }

@@ -10,5 +10,6 @@ public interface InscriptionService {
     InscriptionResponse inscrire(Long evenementId, InscriptionRequest request);
     List<InscriptionResponse> listerParEvenement(Long evenementId);
     InscriptionResponse getById(Long id);
+    InscriptionResponse getByEvenementAndParticipant(Long evenementId, Long participantId);
     void annuler(Long id);
 }

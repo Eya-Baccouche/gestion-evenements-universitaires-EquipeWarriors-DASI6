@@ -1,11 +1,16 @@
 package com.universite.evenements.service.impl;
 
+import com.universite.evenements.client.PlanningClient;
+import com.universite.evenements.dto.DetailEvenementRequest;
+import com.universite.evenements.dto.DetailEvenementResponse;
 import com.universite.evenements.dto.EvenementRequest;
 import com.universite.evenements.dto.EvenementResponse;
+import com.universite.evenements.entity.DetailEvenement;
 import com.universite.evenements.entity.Evenement;
 import com.universite.evenements.enums.StatutEvenement;
 import com.universite.evenements.enums.StatutInscription;
 import com.universite.evenements.enums.TypeEvenement;
+import com.universite.evenements.messaging.EvenementEventProducer;
 import com.universite.evenements.repository.EvenementRepository;
 import com.universite.evenements.repository.InscriptionRepository;
 import com.universite.evenements.service.EvenementService;
@@ -13,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -22,12 +28,19 @@ public class EvenementServiceImpl implements EvenementService {
 
     private final EvenementRepository evenementRepository;
     private final InscriptionRepository inscriptionRepository;
+    private final PlanningClient planningClient;
+    private final EvenementEventProducer evenementEventProducer;
 
     @Override
     public EvenementResponse creer(EvenementRequest request) {
         Evenement e = new Evenement();
         appliquerRequest(e, request);
-        return toResponse(evenementRepository.save(e));
+        Evenement saved = evenementRepository.save(e);
+        evenementEventProducer.publierEvenementCree(saved);
+        if (saved.getType() == TypeEvenement.HACKATHON) {
+            evenementEventProducer.publierHackathonCree(saved);
+        }
+        return toResponse(saved);
     }
 
     @Override
@@ -89,6 +102,19 @@ public class EvenementServiceImpl implements EvenementService {
             throw new RuntimeException("Un événement terminé ne peut pas être republié.");
         }
 
+        if (e.getSalleId() != null) {
+            Boolean disponible;
+            try {
+                disponible = planningClient.verifierDisponibilite(
+                        e.getSalleId(), e.getDateDebut(), e.getDateFin());
+            } catch (Exception ex) {
+                throw new RuntimeException("Impossible de vérifier la disponibilité de la salle auprès du service Planning.");
+            }
+            if (!Boolean.TRUE.equals(disponible)) {
+                throw new RuntimeException("La salle demandée n'est pas disponible sur ce créneau.");
+            }
+        }
+
         e.setStatut(StatutEvenement.PUBLIE);
         return toResponse(evenementRepository.save(e));
     }
@@ -117,25 +143,65 @@ public class EvenementServiceImpl implements EvenementService {
         e.setTitre(req.getTitre());
         e.setDescription(req.getDescription());
         e.setType(req.getType());
-        e.setDate(req.getDate());
+        e.setDateDebut(req.getDateDebut());
+        e.setDateFin(req.getDateFin());
         e.setSalleId(req.getSalleId());
+        e.setOrganisateurId(req.getOrganisateurId());
         e.setCapacite(req.getCapacite());
+
+        if (req.getDetail() != null) {
+            DetailEvenementRequest dReq = req.getDetail();
+            DetailEvenement d = e.getDetail();
+            if (d == null) {
+                d = new DetailEvenement();
+            }
+            d.setLangue(dReq.getLangue());
+            d.setNiveau(dReq.getNiveau());
+            d.setNbTables(dReq.getNbTables());
+            d.setNbStands(dReq.getNbStands());
+
+            if (dReq.getMaterielsDemandes() != null) {
+                d.setMaterielsDemandes(new ArrayList<>(dReq.getMaterielsDemandes()));
+            }
+            if (dReq.getHashtags() != null) {
+                d.setHashtags(new ArrayList<>(dReq.getHashtags()));
+            }
+            e.setDetail(d);
+        }
     }
 
     private EvenementResponse toResponse(Evenement e) {
         long inscrits = inscriptionRepository
                 .countByEvenementIdAndStatut(e.getId(), StatutInscription.CONFIRMEE);
 
+        DetailEvenementResponse detailResp = null;
+        if (e.getDetail() != null) {
+            DetailEvenement d = e.getDetail();
+            detailResp = DetailEvenementResponse.builder()
+                    .id(d.getId())
+                    .langue(d.getLangue())
+                    .niveau(d.getNiveau())
+                    .nbTables(d.getNbTables())
+                    .nbStands(d.getNbStands())
+                    .materielsDemandes(d.getMaterielsDemandes())
+                    .hashtags(d.getHashtags())
+                    .build();
+        }
+
         return EvenementResponse.builder()
                 .id(e.getId())
                 .titre(e.getTitre())
                 .description(e.getDescription())
                 .type(e.getType())
-                .date(e.getDate())
+                .dateDebut(e.getDateDebut())
+                .dateFin(e.getDateFin())
                 .salleId(e.getSalleId())
+                .organisateurId(e.getOrganisateurId())
                 .capacite(e.getCapacite())
                 .statut(e.getStatut())
+                .materielRestitue(e.getMaterielRestitue())
                 .nombreInscrits(inscrits)
+                .detail(detailResp)
                 .build();
     }
 }

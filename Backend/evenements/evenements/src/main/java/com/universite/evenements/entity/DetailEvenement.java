@@ -25,6 +25,8 @@ public class DetailEvenement {
     @Enumerated(EnumType.STRING)
     private NiveauPublic niveau;
 
+    private Integer nbTables;
+
     private Integer nbStands;
 
     @ElementCollection
