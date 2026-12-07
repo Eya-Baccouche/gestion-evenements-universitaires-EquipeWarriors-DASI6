@@ -36,6 +36,6 @@ public class Annonce {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "competition_id", nullable = false)
-    @JsonIgnoreProperties({"annonces", "equipes", "candidaturesSolo"})
+    @JsonIgnoreProperties({"annonces", "equipes", "candidaturesSolo", "hibernateLazyInitializer", "handler"})
     private Competition competition;
 }
