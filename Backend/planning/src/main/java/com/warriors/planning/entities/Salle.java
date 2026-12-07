@@ -1,62 +1,45 @@
 package com.warriors.planning.entities;
 
-import com.warriors.planning.entities.enums.StatutSalle;
-import com.warriors.planning.entities.enums.TypeSalle;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.*;
-import lombok.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-/**
- * Entité Salle — réservable par les organisateurs.
- */
 @Entity
 @Table(name = "salle")
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class Salle {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotBlank(message = "Le nom de la salle est obligatoire")
-    @Size(max = 100, message = "Le nom ne doit pas dépasser 100 caractères")
-    @Column(name = "nom", nullable = false)
+    @Column(nullable = false, length = 100)
     private String nom;
 
-    @NotNull(message = "Le type de salle est obligatoire")
     @Enumerated(EnumType.STRING)
     @Column(name = "type_salle", nullable = false, length = 30)
     private TypeSalle typeSalle;
 
-    @NotNull(message = "La capacité est obligatoire")
-    @Min(value = 1, message = "La capacité doit être au moins 1")
-    @Column(name = "capacite", nullable = false)
+    @Column(nullable = false)
     private Integer capacite;
 
-    @NotNull(message = "L'étage est obligatoire")
-    @Min(value = 0, message = "L'étage ne peut pas être négatif")
-    @Column(name = "etage", nullable = false)
+    @Column(nullable = false)
     private Integer etage;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "batiment_id", nullable = false)
-    @NotNull(message = "Le bâtiment est obligatoire")
     private Batiment batiment;
 
-    @Size(max = 500, message = "La liste d'équipements ne doit pas dépasser 500 caractères")
-    @Column(name = "equipements", length = 500)
+    @Column(length = 500)
     private String equipements;
 
-    @NotNull(message = "Le statut est obligatoire")
     @Enumerated(EnumType.STRING)
-    @Column(name = "statut", nullable = false, length = 20)
-    @Builder.Default
+    @Column(nullable = false, length = 20)
     private StatutSalle statut = StatutSalle.DISPONIBLE;
 
-    @Column(name = "description", columnDefinition = "TEXT")
+    @Column(columnDefinition = "TEXT")
     private String description;
 }

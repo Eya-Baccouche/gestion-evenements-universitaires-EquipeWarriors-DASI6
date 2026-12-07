@@ -1,167 +1,156 @@
 package com.warriors.planning.services;
 
+import com.warriors.planning.dto.Mapper;
+import com.warriors.planning.dto.ReservationDTO;
 import com.warriors.planning.dto.SalleDTO;
-import com.warriors.planning.dto.StatutDTO;
-import com.warriors.planning.entities.Batiment;
-import com.warriors.planning.entities.Salle;
-import com.warriors.planning.entities.enums.StatutSalle;
-import com.warriors.planning.entities.enums.TypeSalle;
+import com.warriors.planning.entities.*;
 import com.warriors.planning.exceptions.BusinessException;
 import com.warriors.planning.exceptions.ResourceNotFoundException;
 import com.warriors.planning.repositories.BatimentRepository;
 import com.warriors.planning.repositories.ReservationSalleRepository;
 import com.warriors.planning.repositories.SalleRepository;
-import com.warriors.planning.entities.enums.StatutReservation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.List;
 
-/**
- * Service métier des salles.
- * Règles : R-A1 (CRUD), R-A2 (changement statut), R-A7 (suppression),
- *          R-O5 (recherche disponibilité), R-S5 (salle disponible).
- */
+/** R-A1, R-A2, R-A7 (admin) et R-O5, R-O6 (organisateur). */
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class SalleService {
 
+    private static final Comparator<Salle> PAR_BATIMENT_PUIS_NOM =
+            Comparator.comparing((Salle s) -> s.getBatiment().getNom().toLowerCase())
+                    .thenComparing(s -> s.getNom().toLowerCase());
+
     private final SalleRepository salleRepository;
     private final BatimentRepository batimentRepository;
     private final ReservationSalleRepository reservationRepository;
 
-    @Transactional(readOnly = true)
-    public List<SalleDTO> findAll() {
-        return salleRepository.findAll().stream()
-                .map(SalleDTO::fromEntity)
-                .toList();
-    }
+    // ------------------------------------------------------------------ lecture
 
     @Transactional(readOnly = true)
-    public List<SalleDTO> findByFiltres(TypeSalle type, StatutSalle statut, Long batimentId) {
-        return salleRepository.findAll().stream()
+    public List<SalleDTO> findFiltrees(TypeSalle type, StatutSalle statut, Long batimentId) {
+        return salleRepository.findAllAvecBatiment().stream()
                 .filter(s -> type == null || s.getTypeSalle() == type)
                 .filter(s -> statut == null || s.getStatut() == statut)
                 .filter(s -> batimentId == null || s.getBatiment().getId().equals(batimentId))
-                .map(SalleDTO::fromEntity)
+                .sorted(PAR_BATIMENT_PUIS_NOM)
+                .map(Mapper::toDTO)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public SalleDTO findById(Long id) {
-        return salleRepository.findById(id)
-                .map(SalleDTO::fromEntity)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Salle introuvable avec l'id " + id));
+        return Mapper.toDTO(trouver(id));
     }
 
-    // ---------- R-O5 : recherche de salles disponibles ----------
+    /** R-O5 : rechercher une salle disponible par criteres (type, capacite, batiment, equipement, date, creneau). */
     @Transactional(readOnly = true)
-    public List<SalleDTO> findSallesDisponibles(TypeSalle typeSalle,
-                                                Integer capaciteMin,
-                                                Long batimentId,
-                                                LocalDate date,
-                                                LocalTime heureDebut,
-                                                LocalTime heureFin) {
-        if (date == null || heureDebut == null || heureFin == null) {
-            throw new BusinessException(
-                    "Date, heure de début et heure de fin sont obligatoires pour la recherche de disponibilité");
-        }
+    public List<SalleDTO> findSallesDisponibles(LocalDate date, LocalTime heureDebut, LocalTime heureFin,
+                                                TypeSalle type, Integer capaciteMin, Long batimentId,
+                                                String equipement) {
         if (!heureFin.isAfter(heureDebut)) {
             throw new BusinessException("L'heure de fin doit être après l'heure de début");
         }
-        return salleRepository.findSallesDisponibles(
-                        typeSalle, capaciteMin, batimentId, date, heureDebut, heureFin)
-                .stream()
-                .map(SalleDTO::fromEntity)
+        String eq = (equipement == null || equipement.isBlank()) ? null : equipement.trim().toLowerCase();
+        return salleRepository
+                .findSallesDisponibles(date, heureDebut, heureFin, ReservationService.ACTIFS).stream()
+                .filter(s -> type == null || s.getTypeSalle() == type)
+                .filter(s -> capaciteMin == null || s.getCapacite() >= capaciteMin)
+                .filter(s -> batimentId == null || s.getBatiment().getId().equals(batimentId))
+                .filter(s -> eq == null || (s.getEquipements() != null && s.getEquipements().toLowerCase().contains(eq)))
+                .sorted(PAR_BATIMENT_PUIS_NOM)
+                .map(Mapper::toDTO)
                 .toList();
     }
 
-    // ---------- R-A1 : création ----------
+    /** R-O6 : planning d'une salle (reservations actives) sur une periode ; 7 jours par defaut. */
+    @Transactional(readOnly = true)
+    public List<ReservationDTO> planning(Long salleId, LocalDate dateDebut, LocalDate dateFin) {
+        trouver(salleId);
+        LocalDate debut = dateDebut != null ? dateDebut : LocalDate.now();
+        LocalDate fin = dateFin != null ? dateFin : debut.plusDays(6);
+        if (fin.isBefore(debut)) {
+            throw new BusinessException("La date de fin doit être après la date de début");
+        }
+        return reservationRepository.findPlanningSalle(salleId, debut, fin, ReservationService.ACTIFS).stream()
+                .map(Mapper::toDTO)
+                .toList();
+    }
+
+    // ----------------------------------------------------------------- ecriture
+
     public SalleDTO create(SalleDTO dto) {
-        Batiment batiment = batimentRepository.findById(dto.getBatimentId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Bâtiment introuvable avec l'id " + dto.getBatimentId()));
-
-        if (salleRepository.existsByNomAndBatimentId(dto.getNom(), dto.getBatimentId())) {
-            throw new BusinessException("Une salle '" + dto.getNom()
-                    + "' existe déjà dans ce bâtiment");
+        Batiment batiment = trouverBatiment(dto.batimentId());
+        String nom = dto.nom().trim();
+        if (salleRepository.existsByNomIgnoreCaseAndBatimentId(nom, batiment.getId())) {
+            throw new BusinessException("La salle '" + nom + "' existe déjà dans le bâtiment '" + batiment.getNom() + "'");
         }
-
-        Salle salle = Salle.builder()
-                .nom(dto.getNom())
-                .typeSalle(dto.getTypeSalle())
-                .capacite(dto.getCapacite())
-                .etage(dto.getEtage())
-                .batiment(batiment)
-                .equipements(dto.getEquipements())
-                .statut(dto.getStatut() != null ? dto.getStatut() : StatutSalle.DISPONIBLE)
-                .description(dto.getDescription())
-                .build();
-        return SalleDTO.fromEntity(salleRepository.save(salle));
+        Salle s = new Salle();
+        appliquer(s, dto, nom, batiment);
+        return Mapper.toDTO(salleRepository.save(s));
     }
 
-    // ---------- R-A1 : modification ----------
     public SalleDTO update(Long id, SalleDTO dto) {
-        Salle salle = salleRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Salle introuvable avec l'id " + id));
-
-        if (!salle.getNom().equals(dto.getNom())
-                && salleRepository.existsByNomAndBatimentId(dto.getNom(),
-                        dto.getBatimentId() != null ? dto.getBatimentId()
-                                : salle.getBatiment().getId())) {
-            throw new BusinessException("Une salle '" + dto.getNom()
-                    + "' existe déjà dans ce bâtiment");
+        Salle s = trouver(id);
+        Batiment batiment = trouverBatiment(dto.batimentId());
+        String nom = dto.nom().trim();
+        if (salleRepository.existsByNomIgnoreCaseAndBatimentIdAndIdNot(nom, batiment.getId(), id)) {
+            throw new BusinessException("La salle '" + nom + "' existe déjà dans le bâtiment '" + batiment.getNom() + "'");
         }
-
-        if (dto.getBatimentId() != null
-                && !dto.getBatimentId().equals(salle.getBatiment().getId())) {
-            Batiment batiment = batimentRepository.findById(dto.getBatimentId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Bâtiment introuvable avec l'id " + dto.getBatimentId()));
-            salle.setBatiment(batiment);
-        }
-
-        salle.setNom(dto.getNom());
-        salle.setTypeSalle(dto.getTypeSalle());
-        salle.setCapacite(dto.getCapacite());
-        salle.setEtage(dto.getEtage());
-        salle.setEquipements(dto.getEquipements());
-        if (dto.getStatut() != null) {
-            salle.setStatut(dto.getStatut());
-        }
-        salle.setDescription(dto.getDescription());
-        return SalleDTO.fromEntity(salleRepository.save(salle));
+        appliquer(s, dto, nom, batiment);
+        return Mapper.toDTO(salleRepository.save(s));
     }
 
-    // ---------- R-A7 : suppression (pas de réservations actives) ----------
+    /** R-A7 : une salle avec des reservations actives ne peut pas etre supprimee. */
     public void delete(Long id) {
-        Salle salle = salleRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Salle introuvable avec l'id " + id));
-
-        boolean hasReservationsActives = reservationRepository.findBySalleId(id).stream()
-                .anyMatch(r -> r.getStatut() == StatutReservation.EN_ATTENTE
-                        || r.getStatut() == StatutReservation.CONFIRMEE);
-
-        if (hasReservationsActives) {
-            throw new BusinessException(
-                    "Impossible de supprimer la salle : des réservations actives (EN_ATTENTE ou CONFIRMEE) existent");
+        Salle s = trouver(id);
+        if (reservationRepository.existsBySalleIdAndStatutIn(id, ReservationService.ACTIFS)) {
+            throw new BusinessException("Impossible de supprimer la salle '" + s.getNom()
+                    + "' : elle a des réservations actives (EN_ATTENTE ou CONFIRMEE)");
         }
-        salleRepository.delete(salle);
+        if (reservationRepository.existsBySalleId(id)) {
+            throw new BusinessException("Impossible de supprimer la salle '" + s.getNom()
+                    + "' : elle a un historique de réservations. Passez-la au statut FERME.");
+        }
+        salleRepository.delete(s);
     }
 
-    // ---------- R-A2 : changement de statut ----------
-    public SalleDTO changerStatut(Long id, StatutDTO dto) {
-        Salle salle = salleRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Salle introuvable avec l'id " + id));
-        salle.setStatut(dto.getStatut());
-        return SalleDTO.fromEntity(salleRepository.save(salle));
+    /** R-A2 : changer le statut (DISPONIBLE, EN_MAINTENANCE, FERME). */
+    public SalleDTO changerStatut(Long id, StatutSalle statut) {
+        Salle s = trouver(id);
+        s.setStatut(statut);
+        return Mapper.toDTO(salleRepository.save(s));
+    }
+
+    // ------------------------------------------------------------------ interne
+
+    private void appliquer(Salle s, SalleDTO dto, String nom, Batiment batiment) {
+        s.setNom(nom);
+        s.setTypeSalle(dto.typeSalle());
+        s.setCapacite(dto.capacite());
+        s.setEtage(dto.etage());
+        s.setBatiment(batiment);
+        s.setEquipements(dto.equipements());
+        s.setDescription(dto.description());
+        if (dto.statut() != null) {
+            s.setStatut(dto.statut());
+        }
+    }
+
+    private Salle trouver(Long id) {
+        return salleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Salle introuvable (id=" + id + ")"));
+    }
+
+    private Batiment trouverBatiment(Long id) {
+        return batimentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Bâtiment introuvable (id=" + id + ")"));
     }
 }

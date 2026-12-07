@@ -1,20 +1,20 @@
 package com.warriors.planning.services;
 
 import com.warriors.planning.dto.BatimentDTO;
+import com.warriors.planning.dto.Mapper;
 import com.warriors.planning.entities.Batiment;
 import com.warriors.planning.exceptions.BusinessException;
 import com.warriors.planning.exceptions.ResourceNotFoundException;
 import com.warriors.planning.repositories.BatimentRepository;
 import com.warriors.planning.repositories.SalleRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/**
- * Service métier des bâtiments (rôle ADMIN).
- */
+/** R-A1 : CRUD des batiments. */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -25,57 +25,51 @@ public class BatimentService {
 
     @Transactional(readOnly = true)
     public List<BatimentDTO> findAll() {
-        return batimentRepository.findAll().stream()
-                .map(BatimentDTO::fromEntity)
-                .toList();
+        return batimentRepository.findAll(Sort.by("nom")).stream().map(Mapper::toDTO).toList();
     }
 
     @Transactional(readOnly = true)
     public BatimentDTO findById(Long id) {
-        return batimentRepository.findById(id)
-                .map(BatimentDTO::fromEntity)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Bâtiment introuvable avec l'id " + id));
+        return Mapper.toDTO(trouver(id));
     }
 
     public BatimentDTO create(BatimentDTO dto) {
-        if (batimentRepository.existsByNom(dto.getNom())) {
-            throw new BusinessException("Un bâtiment avec le nom '" + dto.getNom() + "' existe déjà");
+        String nom = dto.nom().trim();
+        if (batimentRepository.existsByNomIgnoreCase(nom)) {
+            throw new BusinessException("Un bâtiment nommé '" + nom + "' existe déjà");
         }
-        Batiment b = Batiment.builder()
-                .nom(dto.getNom())
-                .adresse(dto.getAdresse())
-                .nbEtages(dto.getNbEtages())
-                .build();
-        return BatimentDTO.fromEntity(batimentRepository.save(b));
+        Batiment b = new Batiment();
+        appliquer(b, dto, nom);
+        return Mapper.toDTO(batimentRepository.save(b));
     }
 
     public BatimentDTO update(Long id, BatimentDTO dto) {
-        Batiment b = batimentRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Bâtiment introuvable avec l'id " + id));
-
-        // Vérifie l'unicité du nom si on le change
-        if (!b.getNom().equals(dto.getNom()) && batimentRepository.existsByNom(dto.getNom())) {
-            throw new BusinessException("Un bâtiment avec le nom '" + dto.getNom() + "' existe déjà");
+        Batiment b = trouver(id);
+        String nom = dto.nom().trim();
+        if (batimentRepository.existsByNomIgnoreCaseAndIdNot(nom, id)) {
+            throw new BusinessException("Un bâtiment nommé '" + nom + "' existe déjà");
         }
-
-        b.setNom(dto.getNom());
-        b.setAdresse(dto.getAdresse());
-        b.setNbEtages(dto.getNbEtages());
-        return BatimentDTO.fromEntity(batimentRepository.save(b));
+        appliquer(b, dto, nom);
+        return Mapper.toDTO(batimentRepository.save(b));
     }
 
     public void delete(Long id) {
-        Batiment b = batimentRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Bâtiment introuvable avec l'id " + id));
-
-        // R-A7 (variante) : on ne supprime pas un bâtiment contenant des salles
-        if (!salleRepository.findByBatimentId(id).isEmpty()) {
-            throw new BusinessException(
-                    "Impossible de supprimer le bâtiment : des salles y sont encore rattachées");
+        Batiment b = trouver(id);
+        if (salleRepository.existsByBatimentId(id)) {
+            throw new BusinessException("Impossible de supprimer le bâtiment '" + b.getNom()
+                    + "' : il contient des salles");
         }
         batimentRepository.delete(b);
+    }
+
+    private void appliquer(Batiment b, BatimentDTO dto, String nom) {
+        b.setNom(nom);
+        b.setAdresse(dto.adresse().trim());
+        b.setNbEtages(dto.nbEtages());
+    }
+
+    private Batiment trouver(Long id) {
+        return batimentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Bâtiment introuvable (id=" + id + ")"));
     }
 }

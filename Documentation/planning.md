@@ -343,5 +343,5 @@ npm start          # http://localhost:4200
 
 ### Pré-requis
 - Java 17, Maven 3.9+
-- PostgreSQL 18 (ou profil dev pour H2)
+- PostgreSQL 18 
 - Node.js 20+ pour le frontend

@@ -1,84 +1,78 @@
 package com.warriors.planning.services;
 
+import com.warriors.planning.dto.OccupationSalleDTO;
 import com.warriors.planning.dto.StatistiqueDTO;
 import com.warriors.planning.entities.ReservationSalle;
 import com.warriors.planning.entities.Salle;
-import com.warriors.planning.entities.enums.StatutReservation;
+import com.warriors.planning.entities.StatutReservation;
+import com.warriors.planning.exceptions.BusinessException;
 import com.warriors.planning.repositories.ReservationSalleRepository;
 import com.warriors.planning.repositories.SalleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
+import java.util.*;
 
 /**
- * Service de statistiques (R-A6 : taux d'occupation des salles).
+ * R-A6 : statistiques d'occupation.
+ * Taux d'occupation d'une salle = heures des reservations CONFIRMEES / heures disponibles,
+ * avec 10 heures disponibles par jour (08h-18h) sur la periode demandee (mois en cours par defaut).
  */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class StatistiqueService {
 
-    private final SalleRepository salleRepository;
+    private static final double HEURES_PAR_JOUR = 10.0;
+
     private final ReservationSalleRepository reservationRepository;
+    private final SalleRepository salleRepository;
 
-    public StatistiqueDTO getStatistiques() {
-        List<Salle> salles = salleRepository.findAll();
-        List<ReservationSalle> reservations = reservationRepository.findAll();
+    public StatistiqueDTO getStatistiques(LocalDate dateDebut, LocalDate dateFin) {
+        LocalDate debut = dateDebut != null ? dateDebut : LocalDate.now().withDayOfMonth(1);
+        LocalDate fin = dateFin != null ? dateFin : debut.with(TemporalAdjusters.lastDayOfMonth());
+        if (fin.isBefore(debut)) {
+            throw new BusinessException("La date de fin doit être après la date de début");
+        }
 
-        long enAttente = reservations.stream()
-                .filter(r -> r.getStatut() == StatutReservation.EN_ATTENTE).count();
-        long confirmees = reservations.stream()
-                .filter(r -> r.getStatut() == StatutReservation.CONFIRMEE).count();
-        long annulees = reservations.stream()
-                .filter(r -> r.getStatut() == StatutReservation.ANNULEE).count();
-        long refusees = reservations.stream()
-                .filter(r -> r.getStatut() == StatutReservation.REFUSEE).count();
+        List<ReservationSalle> periode = reservationRepository.findAllDetails().stream()
+                .filter(r -> !r.getDateReservation().isBefore(debut) && !r.getDateReservation().isAfter(fin))
+                .toList();
 
-        // Taux d'occupation : réservations (EN_ATTENTE + CONFIRMEE) / total salles * 100
-        Map<String, Double> tauxParSalle = new LinkedHashMap<>();
-        Map<String, Integer> topSalles = new LinkedHashMap<>();
+        Map<String, Long> parStatut = new LinkedHashMap<>();
+        for (StatutReservation s : StatutReservation.values()) {
+            parStatut.put(s.name(), periode.stream().filter(r -> r.getStatut() == s).count());
+        }
 
-        Map<String, Long> countParSalle = salles.stream()
-                .collect(Collectors.toMap(
-                        Salle::getNom,
-                        s -> reservations.stream()
-                                .filter(r -> r.getSalle().getId().equals(s.getId()))
-                                .filter(r -> r.getStatut() == StatutReservation.EN_ATTENTE
-                                        || r.getStatut() == StatutReservation.CONFIRMEE)
-                                .count(),
-                        (a, b) -> a,
-                        LinkedHashMap::new));
+        Map<Long, Double> heuresParSalle = new HashMap<>();
+        for (ReservationSalle r : periode) {
+            if (r.getStatut() == StatutReservation.CONFIRMEE) {
+                double heures = Duration.between(r.getHeureDebut(), r.getHeureFin()).toMinutes() / 60.0;
+                heuresParSalle.merge(r.getSalle().getId(), heures, Double::sum);
+            }
+        }
 
-        long totalReservationsActives = countParSalle.values().stream().mapToLong(Long::longValue).sum();
+        double heuresDisponibles = (ChronoUnit.DAYS.between(debut, fin) + 1) * HEURES_PAR_JOUR;
+        List<OccupationSalleDTO> occupation = new ArrayList<>();
+        for (Salle s : salleRepository.findAllAvecBatiment()) {
+            double heures = heuresParSalle.getOrDefault(s.getId(), 0.0);
+            double taux = Math.min(100.0, heures / heuresDisponibles * 100.0);
+            occupation.add(new OccupationSalleDTO(s.getId(), s.getNom(), s.getBatiment().getNom(),
+                    arrondi(heures), arrondi(taux)));
+        }
+        occupation.sort(Comparator.comparingDouble(OccupationSalleDTO::tauxOccupation).reversed()
+                .thenComparing(OccupationSalleDTO::salleNom));
 
-        countParSalle.entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                .forEach(e -> {
-                    double taux = totalReservationsActives > 0
-                            ? (e.getValue() * 100.0 / totalReservationsActives) : 0.0;
-                    tauxParSalle.put(e.getKey(), Math.round(taux * 100.0) / 100.0);
-                });
+        List<OccupationSalleDTO> top5 = occupation.stream().limit(5).toList();
+        return new StatistiqueDTO(debut, fin, periode.size(), parStatut, occupation, top5);
+    }
 
-        // Top 5 salles
-        countParSalle.entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                .limit(5)
-                .forEach(e -> topSalles.put(e.getKey(), e.getValue().intValue()));
-
-        return StatistiqueDTO.builder()
-                .totalSalles(salles.size())
-                .totalReservations(reservations.size())
-                .reservationsEnAttente((int) enAttente)
-                .reservationsConfirmees((int) confirmees)
-                .reservationsAnnulees((int) annulees)
-                .reservationsRefusees((int) refusees)
-                .tauxOccupationParSalle(tauxParSalle)
-                .topSalles(topSalles)
-                .build();
+    private double arrondi(double v) {
+        return Math.round(v * 10.0) / 10.0;
     }
 }

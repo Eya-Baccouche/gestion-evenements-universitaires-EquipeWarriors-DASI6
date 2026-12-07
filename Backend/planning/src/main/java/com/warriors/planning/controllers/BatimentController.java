@@ -1,5 +1,6 @@
 package com.warriors.planning.controllers;
 
+import com.warriors.planning.config.AccessControl;
 import com.warriors.planning.dto.BatimentDTO;
 import com.warriors.planning.services.BatimentService;
 import jakarta.validation.Valid;
@@ -10,41 +11,40 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/**
- * API des bâtiments — réservée au rôle ADMIN.
- */
+/** R-A1 : gestion des batiments (ADMIN). */
 @RestController
 @RequestMapping("/api/planning/batiments")
 @RequiredArgsConstructor
 public class BatimentController {
 
-    private final BatimentService batimentService;
+    private final BatimentService service;
 
     @GetMapping
-    public ResponseEntity<List<BatimentDTO>> findAll() {
-        return ResponseEntity.ok(batimentService.findAll());
+    public List<BatimentDTO> list() {
+        return service.findAll();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<BatimentDTO> findById(@PathVariable Long id) {
-        return ResponseEntity.ok(batimentService.findById(id));
+    public BatimentDTO get(@PathVariable Long id) {
+        return service.findById(id);
     }
 
     @PostMapping
-    public ResponseEntity<BatimentDTO> create(@Valid @RequestBody BatimentDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(batimentService.create(dto));
+    public ResponseEntity<BatimentDTO> create(@Valid @RequestBody BatimentDTO dto, @RequestHeader(value = AccessControl.HEADER_ROLE, required = false) String role) {
+        AccessControl.exigerAdmin(role);
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(dto));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<BatimentDTO> update(@PathVariable Long id,
-                                              @Valid @RequestBody BatimentDTO dto) {
-        return ResponseEntity.ok(batimentService.update(id, dto));
+    public BatimentDTO update(@PathVariable Long id, @Valid @RequestBody BatimentDTO dto, @RequestHeader(value = AccessControl.HEADER_ROLE, required = false) String role) {
+        AccessControl.exigerAdmin(role);
+        return service.update(id, dto);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        batimentService.delete(id);
+    public ResponseEntity<Void> delete(@PathVariable Long id, @RequestHeader(value = AccessControl.HEADER_ROLE, required = false) String role) {
+        AccessControl.exigerAdmin(role);
+        service.delete(id);
         return ResponseEntity.noContent().build();
     }
 }

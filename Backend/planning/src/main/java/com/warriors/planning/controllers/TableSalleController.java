@@ -1,5 +1,6 @@
 package com.warriors.planning.controllers;
 
+import com.warriors.planning.config.AccessControl;
 import com.warriors.planning.dto.TableSalleDTO;
 import com.warriors.planning.services.TableSalleService;
 import jakarta.validation.Valid;
@@ -10,46 +11,40 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/**
- * API des tables individuelles — réservée au rôle ADMIN.
- * Permet de gérer les tables dans les salles (CRUD).
- */
+/** Tables d'une salle : lecture pour tous, ecriture ADMIN. */
 @RestController
 @RequestMapping("/api/planning/tables")
 @RequiredArgsConstructor
 public class TableSalleController {
 
-    private final TableSalleService tableSalleService;
+    private final TableSalleService service;
 
     @GetMapping
-    public ResponseEntity<List<TableSalleDTO>> findAll() {
-        return ResponseEntity.ok(tableSalleService.findAll());
-    }
-
-    @GetMapping("/salle/{salleId}")
-    public ResponseEntity<List<TableSalleDTO>> findBySalle(@PathVariable Long salleId) {
-        return ResponseEntity.ok(tableSalleService.findBySalle(salleId));
+    public List<TableSalleDTO> list(@RequestParam(required = false) Long salleId) {
+        return service.findAll(salleId);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<TableSalleDTO> findById(@PathVariable Long id) {
-        return ResponseEntity.ok(tableSalleService.findById(id));
+    public TableSalleDTO get(@PathVariable Long id) {
+        return service.findById(id);
     }
 
     @PostMapping
-    public ResponseEntity<TableSalleDTO> create(@Valid @RequestBody TableSalleDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(tableSalleService.create(dto));
+    public ResponseEntity<TableSalleDTO> create(@Valid @RequestBody TableSalleDTO dto, @RequestHeader(value = AccessControl.HEADER_ROLE, required = false) String role) {
+        AccessControl.exigerAdmin(role);
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(dto));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<TableSalleDTO> update(@PathVariable Long id,
-                                                @Valid @RequestBody TableSalleDTO dto) {
-        return ResponseEntity.ok(tableSalleService.update(id, dto));
+    public TableSalleDTO update(@PathVariable Long id, @Valid @RequestBody TableSalleDTO dto, @RequestHeader(value = AccessControl.HEADER_ROLE, required = false) String role) {
+        AccessControl.exigerAdmin(role);
+        return service.update(id, dto);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        tableSalleService.delete(id);
+    public ResponseEntity<Void> delete(@PathVariable Long id, @RequestHeader(value = AccessControl.HEADER_ROLE, required = false) String role) {
+        AccessControl.exigerAdmin(role);
+        service.delete(id);
         return ResponseEntity.noContent().build();
     }
 }

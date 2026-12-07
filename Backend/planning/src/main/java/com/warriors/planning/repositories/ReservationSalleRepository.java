@@ -1,79 +1,88 @@
 package com.warriors.planning.repositories;
 
 import com.warriors.planning.entities.ReservationSalle;
-import com.warriors.planning.entities.enums.StatutReservation;
+import com.warriors.planning.entities.StatutReservation;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Collection;
 import java.util.List;
 
-@Repository
 public interface ReservationSalleRepository extends JpaRepository<ReservationSalle, Long> {
 
-    List<ReservationSalle> findByDemandePar(String demandePar);
+    String DETAILS = "SELECT r FROM ReservationSalle r JOIN FETCH r.salle s JOIN FETCH s.batiment LEFT JOIN FETCH r.tableSalle ";
 
-    List<ReservationSalle> findByStatut(StatutReservation statut);
+    /** Toutes les reservations, les plus recentes d'abord (R-A5). */
+    @Query(DETAILS + "ORDER BY r.dateReservation DESC, r.heureDebut DESC")
+    List<ReservationSalle> findAllDetails();
 
-    List<ReservationSalle> findBySalleId(Long salleId);
+    /** R-O4 : reservations d'un demandeur. */
+    @Query(DETAILS + "WHERE r.demandePar = :demandePar ORDER BY r.dateReservation DESC, r.heureDebut DESC")
+    List<ReservationSalle> findByDemandePar(@Param("demandePar") String demandePar);
 
-    List<ReservationSalle> findBySalleIdAndDateReservation(Long salleId, LocalDate date);
-
-    /**
-     * Vérifie l'existence d'un chevauchement de créneau pour une salle donnée.
-     * Inclut les réservations de salle entière ET de tables dans cette salle (R-S1 + R-T1).
-     */
-    @Query("""
-        SELECT COUNT(r) > 0 FROM ReservationSalle r
-        WHERE r.salle.id = :salleId
-          AND r.dateReservation = :date
-          AND r.statut IN (com.warriors.planning.entities.enums.StatutReservation.EN_ATTENTE,
-                           com.warriors.planning.entities.enums.StatutReservation.CONFIRMEE)
-          AND (:excludeId IS NULL OR r.id <> :excludeId)
-          AND r.heureDebut < :heureFin
-          AND r.heureFin   > :heureDebut
-          AND (:tableId IS NULL OR r.table IS NULL OR r.table.id = :tableId)
-    """)
-    boolean existsChevauchement(
-            @Param("salleId") Long salleId,
-            @Param("date") LocalDate date,
-            @Param("heureDebut") java.time.LocalTime heureDebut,
-            @Param("heureFin") java.time.LocalTime heureFin,
-            @Param("excludeId") Long excludeId,
-            @Param("tableId") Long tableId);
+    /** R-O6 : planning d'une salle sur une periode (reservations actives). */
+    @Query(DETAILS + """
+           WHERE s.id = :salleId
+             AND r.statut IN :statuts
+             AND r.dateReservation BETWEEN :dateDebut AND :dateFin
+           ORDER BY r.dateReservation, r.heureDebut
+           """)
+    List<ReservationSalle> findPlanningSalle(@Param("salleId") Long salleId,
+                                             @Param("dateDebut") LocalDate dateDebut,
+                                             @Param("dateFin") LocalDate dateFin,
+                                             @Param("statuts") Collection<StatutReservation> statuts);
 
     /**
-     * Réservations d'une salle sur une période (planning).
+     * R-S1, reservation de toute la salle : conflit avec n'importe quelle reservation active
+     * de la salle (salle entiere ou table) qui chevauche [debut, fin[.
      */
     @Query("""
-        SELECT r FROM ReservationSalle r
-        WHERE r.salle.id = :salleId
-          AND r.dateReservation BETWEEN :dateDebut AND :dateFin
-        ORDER BY r.dateReservation ASC, r.heureDebut ASC
-    """)
-    List<ReservationSalle> findPlanningSalle(
-            @Param("salleId") Long salleId,
-            @Param("dateDebut") LocalDate dateDebut,
-            @Param("dateFin") LocalDate dateFin);
+           SELECT COUNT(r) FROM ReservationSalle r
+           WHERE r.salle.id = :salleId
+             AND r.statut IN :statuts
+             AND r.dateReservation = :date
+             AND r.heureDebut < :fin
+             AND r.heureFin > :debut
+             AND r.id <> :excludeId
+           """)
+    long compterConflitsSalle(@Param("salleId") Long salleId,
+                              @Param("date") LocalDate date,
+                              @Param("debut") LocalTime debut,
+                              @Param("fin") LocalTime fin,
+                              @Param("statuts") Collection<StatutReservation> statuts,
+                              @Param("excludeId") Long excludeId);
 
     /**
-     * Réservations filtrées (admin) — tous les critères optionnels.
+     * R-S1, reservation d'une table : conflit avec la meme table ou avec une reservation
+     * de la salle entiere sur le meme creneau.
      */
     @Query("""
-        SELECT r FROM ReservationSalle r
-        WHERE (:statut IS NULL OR r.statut = :statut)
-          AND (:salleId IS NULL OR r.salle.id = :salleId)
-          AND (:demandePar IS NULL OR r.demandePar = :demandePar)
-          AND (:dateDebut IS NULL OR r.dateReservation >= :dateDebut)
-          AND (:dateFin IS NULL OR r.dateReservation <= :dateFin)
-        ORDER BY r.dateReservation DESC, r.heureDebut ASC
-    """)
-    List<ReservationSalle> findReservationsFiltrees(
-            @Param("statut") StatutReservation statut,
-            @Param("salleId") Long salleId,
-            @Param("demandePar") String demandePar,
-            @Param("dateDebut") LocalDate dateDebut,
-            @Param("dateFin") LocalDate dateFin);
+           SELECT COUNT(r) FROM ReservationSalle r
+           WHERE r.salle.id = :salleId
+             AND (r.tableSalle IS NULL OR r.tableSalle.id = :tableId)
+             AND r.statut IN :statuts
+             AND r.dateReservation = :date
+             AND r.heureDebut < :fin
+             AND r.heureFin > :debut
+             AND r.id <> :excludeId
+           """)
+    long compterConflitsTable(@Param("salleId") Long salleId,
+                              @Param("tableId") Long tableId,
+                              @Param("date") LocalDate date,
+                              @Param("debut") LocalTime debut,
+                              @Param("fin") LocalTime fin,
+                              @Param("statuts") Collection<StatutReservation> statuts,
+                              @Param("excludeId") Long excludeId);
+
+    boolean existsBySalleId(Long salleId);
+
+    boolean existsBySalleIdAndStatutIn(Long salleId, Collection<StatutReservation> statuts);
+
+    boolean existsByTableSalleIdAndStatutIn(Long tableId, Collection<StatutReservation> statuts);
+
+    /** Idempotence du verrou evenement.cree : l'evenement a-t-il deja une reservation active ? */
+    boolean existsByEvenementIdAndStatutIn(Long evenementId, Collection<StatutReservation> statuts);
 }
