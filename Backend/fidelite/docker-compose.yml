@@ -1,0 +1,21 @@
+# Infra locale pour tester fidelite avec RabbitMQ (+ Keycloak si tu n'en as pas deja un).
+#   docker compose up -d mongo rabbitmq            # RabbitMQ + MongoDB
+#   docker compose up -d keycloak                  # seulement si tu n'as pas deja Keycloak sur le port 9090
+services:
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"   # http://localhost:15672  guest / guest
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    command: start-dev
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports: ["9090:8080"]    # meme port que l'issuer de l'api-gateway : http://localhost:9090/realms/events
