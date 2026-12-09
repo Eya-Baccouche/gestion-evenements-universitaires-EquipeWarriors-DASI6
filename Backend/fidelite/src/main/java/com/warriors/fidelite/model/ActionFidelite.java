@@ -8,5 +8,7 @@ public enum ActionFidelite {
     /** Victoire a un hackathon / challenge (+300). */
     VICTOIRE_HACKATHON,
     /** Points depenses pour une recompense. */
-    ECHANGE
+    ECHANGE,
+    /** Ajustement manuel (positif ou negatif) fait par un administrateur. */
+    AJUSTEMENT_ADMIN
 }

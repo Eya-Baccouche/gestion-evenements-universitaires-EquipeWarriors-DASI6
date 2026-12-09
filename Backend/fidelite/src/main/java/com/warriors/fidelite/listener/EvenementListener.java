@@ -29,7 +29,7 @@ public class EvenementListener {
 
         ActionFidelite action = switch (routingKey) {
             case RabbitConfig.KEY_PARTICIPATION -> ActionFidelite.PARTICIPATION;
-            case RabbitConfig.KEY_AVIS -> ActionFidelite.AVIS;
+            case RabbitConfig.KEY_AVIS, RabbitConfig.KEY_AVIS_DEPOSE -> ActionFidelite.AVIS;
             case RabbitConfig.KEY_VICTOIRE -> ActionFidelite.VICTOIRE_HACKATHON;
             default -> null;
         };
@@ -41,7 +41,12 @@ public class EvenementListener {
         try {
             Long evenementId = Long.valueOf(texte(payload, "evenementId"));
             // Une victoire concerne toute l'equipe : liste participantIds. Sinon un seul participantId.
-            for (String participantId : participants(payload)) {
+            List<Long> participantIds = participants(payload);
+            if (participantIds.isEmpty()) {
+                log.info("Aucun participant dans le message {} : rien a faire", routingKey);
+                return;
+            }
+            for (Long participantId : participantIds) {
                 service.gagnerPoints(participantId, evenementId, action);
             }
         } catch (RuntimeException e) {
@@ -50,16 +55,16 @@ public class EvenementListener {
         }
     }
 
-    private List<String> participants(Map<String, Object> payload) {
-        List<String> resultat = new ArrayList<>();
+    /** participantIds (liste, ex. gagnants d'une competition) ou, a defaut, participantId (un seul). Ids Long. */
+    private List<Long> participants(Map<String, Object> payload) {
+        List<Long> resultat = new ArrayList<>();
         if (payload.get("participantIds") instanceof List<?> liste) {
             for (Object o : liste) {
-                if (o != null && !String.valueOf(o).isBlank()) resultat.add(String.valueOf(o));
+                if (o != null && !String.valueOf(o).isBlank()) resultat.add(Long.valueOf(String.valueOf(o)));
             }
+            return resultat; // peut etre vide (competition sans equipe) : pas une erreur
         }
-        if (resultat.isEmpty()) {
-            resultat.add(texte(payload, "participantId"));
-        }
+        resultat.add(Long.valueOf(texte(payload, "participantId")));
         return resultat;
     }
 

@@ -13,9 +13,9 @@ import java.time.LocalDateTime;
 /**
  * Historique des gains et des depenses de points.
  *
- * Anti-doublon : pour PARTICIPATION, AVIS et VICTOIRE_HACKATHON, l'identifiant est deterministe
- * (participantId_evenementId_ACTION), donc MongoDB refuse un 2e gain identique.
- * Pour ECHANGE, l'identifiant est genere automatiquement.
+ * Anti-doublon : pour PARTICIPATION, AVIS et VICTOIRE_HACKATHON, le champ {@code cle}
+ * (participantId_evenementId_ACTION) est unique : MongoDB refuse un 2e gain identique.
+ * Pour ECHANGE et AJUSTEMENT_ADMIN, {@code cle} est vide (index "sparse").
  */
 @Data
 @Builder
@@ -24,13 +24,14 @@ import java.time.LocalDateTime;
 @Document(collection = "mouvements")
 public class Mouvement {
 
+    /** Identifiant Long genere par SequenceService. */
     @Id
-    private String id;
+    private Long id;
 
     @Indexed
-    private String participantId;
+    private Long participantId;
 
-    /** Evenement a l'origine des points. Vide pour un ECHANGE. */
+    /** Evenement a l'origine des points. Vide pour un ECHANGE ou un ajustement. */
     private Long evenementId;
 
     private ActionFidelite action;
@@ -39,4 +40,14 @@ public class Mouvement {
     private int points;
 
     private LocalDateTime date;
+
+    /** Raison de l'ajustement (AJUSTEMENT_ADMIN uniquement). */
+    private String motif;
+
+    /** Administrateur (sub Keycloak) qui a fait l'ajustement (AJUSTEMENT_ADMIN uniquement). */
+    private String adminSub;
+
+    /** Cle anti-doublon, unique : participantId_evenementId_ACTION. */
+    @Indexed(unique = true, sparse = true)
+    private String cle;
 }

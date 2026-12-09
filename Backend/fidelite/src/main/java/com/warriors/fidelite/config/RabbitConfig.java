@@ -15,6 +15,10 @@ public class RabbitConfig {
     public static final String EXCHANGE = "evenements";
     public static final String QUEUE = "fidelite.queue";
 
+    /** Exchange du service Feedback : il publie l'avis depose sur "feedback.exchange" / "avis.depose". */
+    public static final String FEEDBACK_EXCHANGE = "feedback.exchange";
+    public static final String KEY_AVIS_DEPOSE = "avis.depose";
+
     /** Participation a un evenement : +50 points. */
     public static final String KEY_PARTICIPATION = "presence.enregistree";
     /** Avis depose : +20 points. */
@@ -28,16 +32,23 @@ public class RabbitConfig {
     }
 
     @Bean
+    TopicExchange feedbackExchange() {
+        return new TopicExchange(FEEDBACK_EXCHANGE);
+    }
+
+    @Bean
     Queue fideliteQueue() {
         return new Queue(QUEUE, true);
     }
 
     @Bean
-    Declarables fideliteBindings(Queue fideliteQueue, TopicExchange evenementsExchange) {
+    Declarables fideliteBindings(Queue fideliteQueue, TopicExchange evenementsExchange,
+                                 TopicExchange feedbackExchange) {
         Binding participation = BindingBuilder.bind(fideliteQueue).to(evenementsExchange).with(KEY_PARTICIPATION);
         Binding avis = BindingBuilder.bind(fideliteQueue).to(evenementsExchange).with(KEY_AVIS);
         Binding victoire = BindingBuilder.bind(fideliteQueue).to(evenementsExchange).with(KEY_VICTOIRE);
-        return new Declarables(participation, avis, victoire);
+        Binding avisDepose = BindingBuilder.bind(fideliteQueue).to(feedbackExchange).with(KEY_AVIS_DEPOSE);
+        return new Declarables(participation, avis, victoire, avisDepose);
     }
 
     @Bean

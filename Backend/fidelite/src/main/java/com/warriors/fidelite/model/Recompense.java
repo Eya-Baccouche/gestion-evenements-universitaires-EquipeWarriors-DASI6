@@ -14,8 +14,9 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Document(collection = "recompenses")
 public class Recompense {
 
+    /** Identifiant Long genere par SequenceService. */
     @Id
-    private String id;
+    private Long id;
 
     private String nom;
 

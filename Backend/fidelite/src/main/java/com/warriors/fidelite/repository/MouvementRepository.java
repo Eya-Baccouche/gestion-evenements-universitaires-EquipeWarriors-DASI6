@@ -5,7 +5,11 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
 
-public interface MouvementRepository extends MongoRepository<Mouvement, String> {
+public interface MouvementRepository extends MongoRepository<Mouvement, Long> {
 
-    List<Mouvement> findByParticipantIdOrderByDateDesc(String participantId);
+    List<Mouvement> findByParticipantIdOrderByDateDesc(Long participantId);
+
+    boolean existsByCle(String cle);
+
+    void deleteByParticipantId(Long participantId);
 }

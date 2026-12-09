@@ -15,14 +15,28 @@ import java.util.List;
 public class RecompenseService {
 
     private final RecompenseRepository repository;
+    private final SequenceService sequences;
 
     /** Catalogue complet, ou filtre par categorie (SWEAT, GOODIES, CERTIFICATION). */
     public List<Recompense> lister(CategorieRecompense categorie) {
         return categorie == null ? repository.findAll() : repository.findByCategorie(categorie);
     }
 
+    public Recompense trouver(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Recompense introuvable : " + id));
+    }
+
+    public void supprimer(Long id) {
+        if (!repository.existsById(id)) {
+            throw new NotFoundException("Recompense introuvable : " + id);
+        }
+        repository.deleteById(id);
+    }
+
     public Recompense creer(RecompenseRequest request) {
         return repository.save(Recompense.builder()
+                .id(sequences.suivant(SequenceService.RECOMPENSES))
                 .nom(request.nom())
                 .categorie(request.categorie())
                 .partenaire(request.partenaire())
@@ -31,7 +45,7 @@ public class RecompenseService {
                 .build());
     }
 
-    public Recompense modifier(String id, RecompenseRequest request) {
+    public Recompense modifier(Long id, RecompenseRequest request) {
         Recompense r = repository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Recompense introuvable : " + id));
         r.setNom(request.nom());

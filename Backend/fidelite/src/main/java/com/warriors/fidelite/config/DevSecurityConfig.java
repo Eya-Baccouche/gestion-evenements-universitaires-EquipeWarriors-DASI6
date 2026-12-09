@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -26,8 +27,8 @@ import java.util.List;
 
 /**
  * Profil "dev" : AUCUN Keycloak. Chaque requete est executee comme l'utilisateur fictif
- * "user-123" avec les roles ADMIN, ORGANISATEUR et PARTICIPANT.
- * Pour tester un autre utilisateur (Postman) : en-tetes X-User-Id et X-Roles (ex: "PARTICIPANT").
+ * "123" (Long) avec les roles ADMIN, ORGANISATEUR et PARTICIPANT.
+ * Pour tester un autre utilisateur (Postman) : en-tetes X-User-Id (nombre, ex: 124) et X-Roles (ex: "PARTICIPANT").
  * NE JAMAIS utiliser en production.
  */
 @Configuration
@@ -36,20 +37,33 @@ import java.util.List;
 public class DevSecurityConfig {
 
     @Bean
-    SecurityFilterChain devFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain devFilterChain(HttpSecurity http,
+                                       @Value("${fidelite.security.user-id-claim:user_id}") String userIdClaim) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-                .addFilterBefore(new FakeUserFilter(), AnonymousAuthenticationFilter.class);
+                .addFilterBefore(new FakeUserFilter(userIdClaim), AnonymousAuthenticationFilter.class);
         return http.build();
     }
 
     static class FakeUserFilter extends OncePerRequestFilter {
 
+        private final String userIdClaim;
+
+        FakeUserFilter(String userIdClaim) {
+            this.userIdClaim = userIdClaim;
+        }
+
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                 throws ServletException, IOException {
-            String userId = valeurOuDefaut(request.getHeader("X-User-Id"), "user-123");
+            String userId = valeurOuDefaut(request.getHeader("X-User-Id"), "123");
+            long userIdLong;
+            try {
+                userIdLong = Long.parseLong(userId.trim());
+            } catch (NumberFormatException e) {
+                userIdLong = 123L; // X-User-Id doit etre un nombre
+            }
             String roles = valeurOuDefaut(request.getHeader("X-Roles"), "ADMIN,ORGANISATEUR,PARTICIPANT");
 
             List<SimpleGrantedAuthority> authorities = Arrays.stream(roles.split(","))
@@ -60,7 +74,8 @@ public class DevSecurityConfig {
 
             Jwt jwt = Jwt.withTokenValue("dev-token")
                     .header("alg", "none")
-                    .subject(userId)
+                    .subject(String.valueOf(userIdLong))
+                    .claim(userIdClaim, userIdLong)
                     .issuedAt(Instant.now())
                     .expiresAt(Instant.now().plusSeconds(3600))
                     .build();

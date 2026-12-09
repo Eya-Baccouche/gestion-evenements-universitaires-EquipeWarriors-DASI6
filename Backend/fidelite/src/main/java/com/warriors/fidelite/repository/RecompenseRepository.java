@@ -6,7 +6,7 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
 
-public interface RecompenseRepository extends MongoRepository<Recompense, String> {
+public interface RecompenseRepository extends MongoRepository<Recompense, Long> {
 
     List<Recompense> findByCategorie(CategorieRecompense categorie);
 }

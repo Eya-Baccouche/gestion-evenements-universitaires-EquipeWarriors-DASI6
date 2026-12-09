@@ -15,9 +15,9 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Document(collection = "comptes")
 public class Compte {
 
-    /** Identifiant Keycloak (sub) du participant. Stocke dans _id. */
+    /** Identifiant (Long) du participant, le meme que dans les autres microservices (userId, participantId). Stocke dans _id. */
     @Id
-    private String participantId;
+    private Long participantId;
 
     /** Solde de points actuel (jamais negatif). */
     private int points;

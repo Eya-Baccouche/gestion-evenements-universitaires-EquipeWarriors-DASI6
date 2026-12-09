@@ -38,6 +38,7 @@ public class FidelityService {
     private final MouvementRepository mouvementRepository;
     private final RecompenseRepository recompenseRepository;
     private final MongoTemplate mongoTemplate;
+    private final SequenceService sequences;
 
     @Value("${fidelite.points.participation:50}")
     private int pointsParticipation;
@@ -59,7 +60,7 @@ public class FidelityService {
             case PARTICIPATION -> pointsParticipation;
             case AVIS -> pointsAvis;
             case VICTOIRE_HACKATHON -> pointsVictoire;
-            case ECHANGE -> throw new IllegalArgumentException("ECHANGE n'a pas de bareme fixe");
+            case ECHANGE, AJUSTEMENT_ADMIN -> throw new IllegalArgumentException(action + " n'a pas de bareme fixe");
         };
     }
 
@@ -79,16 +80,17 @@ public class FidelityService {
      *
      * @return true si les points ont ete ajoutes, false s'ils avaient deja ete attribues
      */
-    public boolean gagnerPoints(String participantId, Long evenementId, ActionFidelite action) {
-        String id = participantId + "_" + evenementId + "_" + action.name();
-        if (mouvementRepository.existsById(id)) {
-            log.info("Points deja attribues ({}), message ignore", id);
+    public boolean gagnerPoints(Long participantId, Long evenementId, ActionFidelite action) {
+        String cle = participantId + "_" + evenementId + "_" + action.name();
+        if (mouvementRepository.existsByCle(cle)) {
+            log.info("Points deja attribues ({}), message ignore", cle);
             return false;
         }
         int points = pointsPour(action);
         try {
             mouvementRepository.insert(Mouvement.builder()
-                    .id(id)
+                    .id(sequences.suivant(SequenceService.MOUVEMENTS))
+                    .cle(cle)
                     .participantId(participantId)
                     .evenementId(evenementId)
                     .action(action)
@@ -96,7 +98,7 @@ public class FidelityService {
                     .date(LocalDateTime.now())
                     .build());
         } catch (DuplicateKeyException e) {
-            log.info("Points deja attribues ({}), message ignore", id);
+            log.info("Points deja attribues ({}), message ignore", cle);
             return false;
         }
         Compte compte = appliquerPoints(participantId, points);
@@ -106,7 +108,7 @@ public class FidelityService {
     }
 
     /** Ajoute (ou retire) des points de facon atomique, cree le compte au besoin, recalcule le niveau. */
-    private Compte appliquerPoints(String participantId, int delta) {
+    private Compte appliquerPoints(Long participantId, int delta) {
         Query query = Query.query(Criteria.where("_id").is(participantId));
         Compte compte = mongoTemplate.findAndModify(query, new Update().inc("points", delta),
                 FindAndModifyOptions.options().upsert(true).returnNew(true), Compte.class);
@@ -127,7 +129,7 @@ public class FidelityService {
     // Echange contre une recompense
     // ------------------------------------------------------------------
 
-    public EchangeResponse echanger(String participantId, String recompenseId) {
+    public EchangeResponse echanger(Long participantId, Long recompenseId) {
         Recompense recompense = recompenseRepository.findById(recompenseId)
                 .orElseThrow(() -> new NotFoundException("Recompense introuvable : " + recompenseId));
 
@@ -155,6 +157,7 @@ public class FidelityService {
         compte = recalculerNiveau(compte);
 
         mouvementRepository.insert(Mouvement.builder()
+                .id(sequences.suivant(SequenceService.MOUVEMENTS))
                 .participantId(participantId)
                 .action(ActionFidelite.ECHANGE)
                 .points(-cout)
@@ -165,22 +168,80 @@ public class FidelityService {
     }
 
     // ------------------------------------------------------------------
+    // Administration : ajustement manuel et suppression
+    // ------------------------------------------------------------------
+
+    /**
+     * Ajoute (points &gt; 0) ou retire (points &lt; 0) des points a un participant.
+     * Le compte est cree s'il n'existe pas (ajout seulement). Le solde ne peut jamais devenir negatif.
+     */
+    public Compte ajuster(Long participantId, int points, String motif, String adminSub) {
+        if (points == 0) {
+            throw new IllegalArgumentException("Le nombre de points ne peut pas etre 0");
+        }
+        Compte compte;
+        if (points > 0) {
+            compte = appliquerPoints(participantId, points);
+        } else {
+            if (!compteRepository.existsById(participantId)) {
+                throw new NotFoundException("Compte introuvable : " + participantId);
+            }
+            compte = mongoTemplate.findAndModify(
+                    Query.query(Criteria.where("_id").is(participantId).and("points").gte(-points)),
+                    new Update().inc("points", points),
+                    FindAndModifyOptions.options().returnNew(true), Compte.class);
+            if (compte == null) {
+                throw new ConflictException("Solde insuffisant : impossible de retirer " + (-points) + " points");
+            }
+            compte = recalculerNiveau(compte);
+        }
+        mouvementRepository.insert(Mouvement.builder()
+                .id(sequences.suivant(SequenceService.MOUVEMENTS))
+                .participantId(participantId)
+                .action(ActionFidelite.AJUSTEMENT_ADMIN)
+                .points(points)
+                .motif(motif)
+                .adminSub(adminSub)
+                .date(LocalDateTime.now())
+                .build());
+        log.info("Ajustement admin {} : {} points pour {} ({}) -> solde {}", adminSub, points, participantId,
+                motif, compte.getPoints());
+        return compte;
+    }
+
+    /** Supprime le compte et tout son historique. */
+    public void supprimerCompte(Long participantId) {
+        if (!compteRepository.existsById(participantId)) {
+            throw new NotFoundException("Compte introuvable : " + participantId);
+        }
+        mouvementRepository.deleteByParticipantId(participantId);
+        compteRepository.deleteById(participantId);
+    }
+
+    public List<Compte> comptes(int page, int size) {
+        int s = Math.max(1, Math.min(size, 100));
+        return compteRepository
+                .findAll(PageRequest.of(Math.max(0, page), s, Sort.by(Sort.Direction.DESC, "points")))
+                .getContent();
+    }
+
+    // ------------------------------------------------------------------
     // Consultation
     // ------------------------------------------------------------------
 
     /** Mon compte : s'il n'existe pas encore, on renvoie un compte vide (0 point, BRONZE) sans l'enregistrer. */
-    public Compte monCompte(String participantId) {
+    public Compte monCompte(Long participantId) {
         return compteRepository.findById(participantId)
                 .orElseGet(() -> Compte.builder()
                         .participantId(participantId).points(0).niveau(NiveauFidelite.BRONZE).build());
     }
 
-    public Compte compte(String participantId) {
+    public Compte compte(Long participantId) {
         return compteRepository.findById(participantId)
                 .orElseThrow(() -> new NotFoundException("Compte introuvable : " + participantId));
     }
 
-    public List<Mouvement> historique(String participantId) {
+    public List<Mouvement> historique(Long participantId) {
         return mouvementRepository.findByParticipantIdOrderByDateDesc(participantId);
     }
 
