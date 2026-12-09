@@ -40,7 +40,7 @@ public class Equipe {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "competition_id", nullable = false)
-    @JsonIgnoreProperties("equipes")
+    @JsonIgnoreProperties({"equipes", "annonces", "candidaturesSolo", "hibernateLazyInitializer", "handler"})
     private Competition competition;
 
     @OneToMany(mappedBy = "equipe", cascade = CascadeType.ALL, orphanRemoval = true)

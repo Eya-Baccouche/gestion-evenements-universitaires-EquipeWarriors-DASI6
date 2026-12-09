@@ -1,8 +1,10 @@
 package com.esprit.competitions.controller;
 
 import com.esprit.competitions.dto.CompetitionDTO;
+import com.esprit.competitions.dto.EvenementDTO;
 import com.esprit.competitions.entity.Competition;
 import com.esprit.competitions.service.CompetitionService;
+import feign.FeignException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,10 +30,6 @@ public class CompetitionController {
         return ResponseEntity.ok(competitionService.getCompetitionById(id));
     }
 
-    @PostMapping
-    public ResponseEntity<Competition> createCompetition(@Valid @RequestBody CompetitionDTO dto) {
-        return new ResponseEntity<>(competitionService.createCompetition(dto), HttpStatus.CREATED);
-    }
 
     @PutMapping("/{id}/statut")
     public ResponseEntity<Competition> changerStatut(
@@ -43,5 +41,31 @@ public class CompetitionController {
     @PutMapping("/{id}/cloturer")
     public ResponseEntity<Competition> cloturerCompetition(@PathVariable Long id) {
         return ResponseEntity.ok(competitionService.cloturerCompetition(id));
+    }
+
+    @PostMapping
+    public ResponseEntity<?> createCompetition(@Valid @RequestBody CompetitionDTO dto) {
+        try {
+            competitionService.getEvenementById(dto.getEvenementId());
+        } catch (FeignException.NotFound ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body("Événement introuvable avec l'ID : " + dto.getEvenementId());
+        }
+        return new ResponseEntity<>(competitionService.createCompetition(dto), HttpStatus.CREATED);
+    }
+
+    @GetMapping("/evenements")
+    public List<EvenementDTO> getAllEvenements() {
+        return competitionService.getAllEvenements();
+    }
+
+    @GetMapping("/evenements/{id}")
+    public EvenementDTO getEvenementById(@PathVariable("id") Long id) {
+        return competitionService.getEvenementById(id);
+    }
+
+    @GetMapping("/{id}/evenement")
+    public EvenementDTO getEvenementOfCompetition(@PathVariable("id") Long id) {
+        return competitionService.getEvenementOfCompetition(id);
     }
 }

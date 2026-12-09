@@ -1,44 +1,38 @@
-# 🚪 API Gateway (Point d'Entrée Unique)
+# API Gateway (Point d'Entrée Unique & Sécurité Keycloak)
 
 - **Projet :** Gestion des Événements Universitaires (ESPRIT - 4DAS6)
 - **Équipe :** Warriors
-- **Technologies :** Spring Boot 3.3.4, Spring Cloud Gateway 2023.0.3, Spring Cloud LoadBalancer, Java 17/21
-- **Rôle :** Passerelle d'API centralisée pour router toutes les requêtes front-end vers les microservices appropriés avec équilibrage de charge dynamique.
+- **Technologies :** Spring Boot 3.2.5, Spring Cloud Gateway 2023.0.1, Netflix Eureka Client, Spring Cloud LoadBalancer, Spring Security (WebFlux), OAuth2 Resource Server (Keycloak / JWT), Spring Boot Actuator, Java 17/21.
+- **Rôle :** Passerelle d'API centralisée assurant le routage dynamique vers tous les microservices enregistrés dans Eureka et la sécurisation globale des accès via tokens JWT émis par Keycloak.
 
 ---
 
-## 📌 Fonctionnalités Clés
+## Fonctionnalités Clés
 
-1. **Routage Dynamique & Load Balancing :** Résolution dynamique des adresses des microservices via Eureka (`lb://<nom-du-service>`).
-2. **Support CORS Global :** Pré-configuré pour accepter les requêtes du Front-end React (Vite / CRA).
-3. **Point d'Entrée Unique :** Les clients (Front-end, Mobile, Postman) appellent uniquement la Gateway, sans avoir à connaître l'adresse ou le port individuel de chaque microservice.
-
----
-
-## 🗺️ Table de Routage Pré-Configurée
-
-| Préfixe de la Route | Microservice Cible | Responsable |
-| :--- | :--- | :--- |
-| `/api/competitions/**` | `lb://competitions-service` | Eya Baccouche |
-| `/api/evenements/**` | `lb://evenements-service` | Eya Ben Saber |
-| `/api/sponsors/**` | `lb://sponsors-service` | Rayen Amri |
-| `/api/feedback/**` | `lb://feedback-service` | Youssef Saibi |
-| `/api/fidelite/**` | `lb://fidelite-service` | Hana Abidi |
-| `/api/planning/**` | `lb://planning-service` | Amal Barhoumi |
-| `/api/logistique/**` | `lb://logistique-service` | Équipe (Commun) |
+1. **Point d'Entrée Unique :** Les clients (Front-end React, Postman) appellent uniquement l'API Gateway sans connaître les adresses internes des microservices.
+2. **Découverte Dynamique & Load Balancing :** Résolution automatique des instances enregistrées dans **Eureka Server** (`spring.cloud.gateway.discovery.locator.enabled=true` et routage `lb://<service-id>`).
+3. **Sécurisation Centralisée avec Keycloak (OAuth2 Resource Server / JWT) :**
+   * Configuration réactive dans `SecurityConfig` (`@EnableWebFluxSecurity`).
+   * Validation automatique de la signature, de l'émetteur (`issuer-uri`) et de l'expiration des tokens JWT délivrés par le realm **`events`** de Keycloak.
+   * Accès public autorisé uniquement pour `/eureka/**` et `/actuator/health` ; toutes les autres requêtes exigent un token Bearer valide (`401 Unauthorized` sans token, `200 OK` avec token valide).
 
 ---
 
-## 🚀 Comment lancer l'API Gateway ?
+## Routage Configuré
 
-### Prérequis :
-Lancer d'abord **Eureka Server** pour que la Gateway puisse s'y connecter et découvrir les microservices.
+* **Route directe :** `/Competitions&Equipes/**` → `lb://competitions-service` (Compétitions & Équipes).
+* **Découverte automatique Eureka :** `/<nom-du-service-en-minuscules>/**` → routage dynamique vers tous les autres microservices enregistrés (`evenements`, `feedback`, `fidelite`, `sponsors`, `planning`, `logistique`).
 
-### Depuis IntelliJ IDEA :
-1. Importer le projet comme projet Maven (`pom.xml` > **Maven** > **Reload project**).
-2. Lancer la classe principale `ApiGatewayApplication.java`.
+---
 
-### Depuis le terminal :
-```bash
-mvn clean spring-boot:run
-```
+## Comment lancer et tester l'API Gateway ?
+
+### Ordre de démarrage recommandé
+1. **Keycloak** (realm `events`, client `api-gateway` avec *Client authentication* activé et *Service accounts roles* coché).
+2. **Eureka Server**.
+3. **Microservices métier** (ex. `competitionEquipe`).
+4. **API Gateway** (`ApiGatewayApplication.java`).
+
+### Vérification de la sécurité (Postman)
+1. **Sans token :** envoyer un `GET` sur une route protégée de la Gateway → réponse attendue **`401 Unauthorized`**.
+2. **Avec token Keycloak :** dans l'onglet **Authorization > OAuth 2.0**, configurer le *Grant Type* `Client Credentials` avec le client `api-gateway` et son *Client Secret*, cliquer sur **Get New Access Token > Use Token**, puis relancer la requête → réponse attendue **`200 OK`**.
