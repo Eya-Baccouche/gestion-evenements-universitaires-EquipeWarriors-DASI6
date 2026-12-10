@@ -1,0 +1,71 @@
+package com.esprit.competitions.controller;
+
+import com.esprit.competitions.dto.CompetitionDTO;
+import com.esprit.competitions.dto.EvenementDTO;
+import com.esprit.competitions.entity.Competition;
+import com.esprit.competitions.service.CompetitionService;
+import feign.FeignException;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/competitions")
+@RequiredArgsConstructor
+public class CompetitionController {
+
+    private final CompetitionService competitionService;
+
+    @GetMapping
+    public ResponseEntity<List<Competition>> getAllCompetitions() {
+        return ResponseEntity.ok(competitionService.getAllCompetitions());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Competition> getCompetitionById(@PathVariable Long id) {
+        return ResponseEntity.ok(competitionService.getCompetitionById(id));
+    }
+
+
+    @PutMapping("/{id}/statut")
+    public ResponseEntity<Competition> changerStatut(
+            @PathVariable Long id,
+            @RequestParam com.esprit.competitions.entity.StatutCompetition nouveauStatut) {
+        return ResponseEntity.ok(competitionService.changerStatut(id, nouveauStatut));
+    }
+
+    @PutMapping("/{id}/cloturer")
+    public ResponseEntity<Competition> cloturerCompetition(@PathVariable Long id) {
+        return ResponseEntity.ok(competitionService.cloturerCompetition(id));
+    }
+
+    @PostMapping
+    public ResponseEntity<?> createCompetition(@Valid @RequestBody CompetitionDTO dto) {
+        try {
+            competitionService.getEvenementById(dto.getEvenementId());
+        } catch (FeignException.NotFound ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body("Événement introuvable avec l'ID : " + dto.getEvenementId());
+        }
+        return new ResponseEntity<>(competitionService.createCompetition(dto), HttpStatus.CREATED);
+    }
+
+    @GetMapping("/evenements")
+    public List<EvenementDTO> getAllEvenements() {
+        return competitionService.getAllEvenements();
+    }
+
+    @GetMapping("/evenements/{id}")
+    public EvenementDTO getEvenementById(@PathVariable("id") Long id) {
+        return competitionService.getEvenementById(id);
+    }
+
+    @GetMapping("/{id}/evenement")
+    public EvenementDTO getEvenementOfCompetition(@PathVariable("id") Long id) {
+        return competitionService.getEvenementOfCompetition(id);
+    }
+}
