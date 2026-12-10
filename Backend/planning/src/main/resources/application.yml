@@ -1,0 +1,87 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: planning-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/planning_db
+    username: postgres
+    password: postgres123
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: none            # le schema est gere par schema.sql
+    open-in-view: false
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  sql:
+    init:
+      mode: always              # execute schema.sql puis data.sql a chaque demarrage (scripts rejouables)
+      continue-on-error: false
+      encoding: UTF-8
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keycloak : realm du projet (adapter le port et le nom du realm)
+          issuer-uri: http://localhost:8089/realms/JobBoardKeycloack
+
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        default-requeue-rejected: false   # un message en erreur n'est pas rejoue a l'infini
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+    registry-fetch-interval-seconds: 10
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+
+# Configuration OpenFeign - microservice evenements
+evenements:
+  service:
+    name: evenements-service
+
+# Securite Keycloak : false = tout ouvert (en-tetes X-User-*), true = jeton JWT obligatoire
+planning:
+  security:
+    enabled: false
+
+# Actuator : /actuator/health et /actuator/info
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: Planning des salles
+    version: 1.0.0
+    equipe: Warriors
+
+logging:
+  level:
+    com.warriors.planning: DEBUG
