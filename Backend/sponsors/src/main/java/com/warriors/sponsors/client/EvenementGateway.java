@@ -29,4 +29,17 @@ public class EvenementGateway {
             throw new BusinessException("L'evenement doit etre au statut PUBLIE pour enregistrer une convention.");
         }
     }
+
+    public void ajouterBudget(Long evenementId, Double montant) {
+        if (montant == null || montant <= 0) {
+            throw new BusinessException("Le montant a injecter dans le budget doit etre positif.");
+        }
+        try {
+            evenementsClient.ajouterBudget(evenementId, new BudgetUpdateRequest(montant));
+        } catch (FeignException.NotFound ex) {
+            throw new NotFoundException("Evenement introuvable : " + evenementId);
+        } catch (FeignException ex) {
+            throw new BusinessException("Impossible de mettre a jour le budget : le service evenements est indisponible.");
+        }
+    }
 }

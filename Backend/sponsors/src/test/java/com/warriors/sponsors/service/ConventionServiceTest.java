@@ -132,6 +132,7 @@ class ConventionServiceTest {
 
         ConventionResponse payee = conventionService.valider(5L);
         assertEquals(StatutPaiement.PAYE, payee.getStatutPaiement());
+        verify(evenementGateway).ajouterBudget(10L, 1500.0);
 
         ArgumentCaptor<ConventionValideeMessage> captor = ArgumentCaptor.forClass(ConventionValideeMessage.class);
         verify(conventionPublisher).publier(captor.capture());

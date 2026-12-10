@@ -63,6 +63,7 @@ public class ConventionService {
         }
         evenementGateway.verifierEvenementPublie(convention.getEvenementId());
         verifierMontantEligible(convention.getPack(), convention.getBudgetAlloue());
+        evenementGateway.ajouterBudget(convention.getEvenementId(), convention.getBudgetAlloue());
 
         convention.setStatutPaiement(StatutPaiement.PAYE);
         ConventionPartenariat saved = conventionRepository.save(convention);

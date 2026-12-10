@@ -15,6 +15,10 @@ import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,5 +62,31 @@ class EvenementGatewayTest {
                 .thenThrow(new FeignException.NotFound("introuvable", request, null, Collections.emptyMap()));
 
         assertThrows(NotFoundException.class, () -> evenementGateway.verifierEvenementPublie(99L));
+    }
+
+    @Test
+    void ajouteBudgetAvecSucces() {
+        assertDoesNotThrow(() -> evenementGateway.ajouterBudget(10L, 1500.0));
+        verify(evenementsClient).ajouterBudget(eq(10L), any(BudgetUpdateRequest.class));
+    }
+
+    @Test
+    void refuseBudgetNegatifOuNul() {
+        assertThrows(BusinessException.class, () -> evenementGateway.ajouterBudget(10L, 0.0));
+        assertThrows(BusinessException.class, () -> evenementGateway.ajouterBudget(10L, null));
+    }
+
+    @Test
+    void ajouterBudgetEvenementInconnu() {
+        Request request = Request.create(
+                Request.HttpMethod.PUT,
+                "http://localhost:8081/evenements/events/99/budget",
+                Collections.emptyMap(),
+                null,
+                new RequestTemplate());
+        doThrow(new FeignException.NotFound("introuvable", request, null, Collections.emptyMap()))
+                .when(evenementsClient).ajouterBudget(eq(99L), any(BudgetUpdateRequest.class));
+
+        assertThrows(NotFoundException.class, () -> evenementGateway.ajouterBudget(99L, 500.0));
     }
 }
