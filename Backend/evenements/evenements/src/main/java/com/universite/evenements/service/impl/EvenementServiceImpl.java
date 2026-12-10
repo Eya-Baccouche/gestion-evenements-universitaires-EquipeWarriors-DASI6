@@ -5,6 +5,7 @@ import com.universite.evenements.dto.DetailEvenementRequest;
 import com.universite.evenements.dto.DetailEvenementResponse;
 import com.universite.evenements.dto.EvenementRequest;
 import com.universite.evenements.dto.EvenementResponse;
+import com.universite.evenements.dto.PlanningDisponibiliteResponse;
 import com.universite.evenements.entity.DetailEvenement;
 import com.universite.evenements.entity.Evenement;
 import com.universite.evenements.enums.StatutEvenement;
@@ -16,7 +17,9 @@ import com.universite.evenements.messaging.EvenementEventProducer;
 import com.universite.evenements.repository.EvenementRepository;
 import com.universite.evenements.repository.InscriptionRepository;
 import com.universite.evenements.service.EvenementService;
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class EvenementServiceImpl implements EvenementService {
 
     private final EvenementRepository evenementRepository;
@@ -105,15 +109,21 @@ public class EvenementServiceImpl implements EvenementService {
         }
 
         if (e.getSalleId() != null) {
-            Boolean disponible;
+            PlanningDisponibiliteResponse reponse;
             try {
-                disponible = planningClient.verifierDisponibilite(
-                        e.getSalleId(), e.getDateDebut(), e.getDateFin());
+                reponse = planningClient.verifierDisponibilite(
+                        e.getSalleId(), e.getDateDebut(), e.getDateFin(), e.getId());
+            } catch (FeignException.NotFound ex) {
+                throw new NotFoundException("Salle introuvable dans le service Planning (id : " + e.getSalleId() + ").");
             } catch (Exception ex) {
+                log.error("Erreur appel OpenFeign planning-service : {}", ex.getMessage(), ex);
                 throw new ConflictException("Impossible de vérifier la disponibilité de la salle auprès du service Planning.");
             }
-            if (!Boolean.TRUE.equals(disponible)) {
-                throw new ConflictException("La salle demandée n'est pas disponible sur ce créneau.");
+            if (reponse == null || !reponse.isDisponible()) {
+                String motif = (reponse != null && reponse.getMessage() != null)
+                        ? reponse.getMessage()
+                        : "La salle demandée n'est pas disponible sur ce créneau.";
+                throw new ConflictException(motif);
             }
         }
 

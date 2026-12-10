@@ -35,6 +35,7 @@ public class EvenementEventProducer {
                 .salleId(evenement.getSalleId())
                 .organisateurId(evenement.getOrganisateurId())
                 .capacite(evenement.getCapacite())
+                .nombrePersonnes(evenement.getCapacite())
                 .nbTables(detail != null ? detail.getNbTables() : null)
                 .nbStands(detail != null ? detail.getNbStands() : null)
                 .materielsDemandes(detail != null && detail.getMaterielsDemandes() != null

@@ -1,5 +1,6 @@
 package com.universite.evenements.client;
 
+import com.universite.evenements.dto.PlanningDisponibiliteResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,9 +13,10 @@ import java.time.LocalDateTime;
 public interface PlanningClient {
 
     @GetMapping("/api/salles/{id}/disponibilite")
-    Boolean verifierDisponibilite(
+    PlanningDisponibiliteResponse verifierDisponibilite(
             @PathVariable("id") Long id,
             @RequestParam("debut") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime debut,
-            @RequestParam("fin") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fin
+            @RequestParam("fin") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fin,
+            @RequestParam(value = "evenementId", required = false) Long evenementId
     );
 }

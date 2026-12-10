@@ -25,6 +25,7 @@ public class EvenementCreeEvent {
     private Long salleId;
     private Long organisateurId;
     private Integer capacite;
+    private Integer nombrePersonnes;
     private Integer nbTables;
     private Integer nbStands;
     private List<String> materielsDemandes;
