@@ -10,6 +10,8 @@ import com.universite.evenements.entity.Evenement;
 import com.universite.evenements.enums.StatutEvenement;
 import com.universite.evenements.enums.StatutInscription;
 import com.universite.evenements.enums.TypeEvenement;
+import com.universite.evenements.exception.ConflictException;
+import com.universite.evenements.exception.NotFoundException;
 import com.universite.evenements.messaging.EvenementEventProducer;
 import com.universite.evenements.repository.EvenementRepository;
 import com.universite.evenements.repository.InscriptionRepository;
@@ -81,7 +83,7 @@ public class EvenementServiceImpl implements EvenementService {
         Evenement e = findOrThrow(id);
 
         if (e.getStatut() != StatutEvenement.BROUILLON) {
-            throw new RuntimeException("Seul un événement en statut BROUILLON peut être modifié.");
+            throw new ConflictException("Seul un événement en statut BROUILLON peut être modifié.");
         }
 
         appliquerRequest(e, request);
@@ -93,13 +95,13 @@ public class EvenementServiceImpl implements EvenementService {
         Evenement e = findOrThrow(id);
 
         if (e.getStatut() == StatutEvenement.PUBLIE) {
-            throw new RuntimeException("L'événement est déjà publié.");
+            throw new ConflictException("L'événement est déjà publié.");
         }
         if (e.getStatut() == StatutEvenement.ANNULE) {
-            throw new RuntimeException("Un événement annulé ne peut pas être publié.");
+            throw new ConflictException("Un événement annulé ne peut pas être publié.");
         }
         if (e.getStatut() == StatutEvenement.TERMINE) {
-            throw new RuntimeException("Un événement terminé ne peut pas être republié.");
+            throw new ConflictException("Un événement terminé ne peut pas être republié.");
         }
 
         if (e.getSalleId() != null) {
@@ -108,10 +110,10 @@ public class EvenementServiceImpl implements EvenementService {
                 disponible = planningClient.verifierDisponibilite(
                         e.getSalleId(), e.getDateDebut(), e.getDateFin());
             } catch (Exception ex) {
-                throw new RuntimeException("Impossible de vérifier la disponibilité de la salle auprès du service Planning.");
+                throw new ConflictException("Impossible de vérifier la disponibilité de la salle auprès du service Planning.");
             }
             if (!Boolean.TRUE.equals(disponible)) {
-                throw new RuntimeException("La salle demandée n'est pas disponible sur ce créneau.");
+                throw new ConflictException("La salle demandée n'est pas disponible sur ce créneau.");
             }
         }
 
@@ -124,19 +126,34 @@ public class EvenementServiceImpl implements EvenementService {
         Evenement e = findOrThrow(id);
 
         if (e.getStatut() == StatutEvenement.ANNULE) {
-            throw new RuntimeException("L'événement est déjà annulé.");
+            throw new ConflictException("L'événement est déjà annulé.");
         }
         if (e.getStatut() == StatutEvenement.TERMINE) {
-            throw new RuntimeException("Un événement terminé ne peut pas être annulé.");
+            throw new ConflictException("Un événement terminé ne peut pas être annulé.");
         }
 
         e.setStatut(StatutEvenement.ANNULE);
         return toResponse(evenementRepository.save(e));
     }
 
+    @Override
+    public EvenementResponse terminer(Long id) {
+        Evenement e = findOrThrow(id);
+
+        if (e.getStatut() == StatutEvenement.TERMINE) {
+            throw new ConflictException("L'événement est déjà terminé.");
+        }
+        if (e.getStatut() != StatutEvenement.PUBLIE) {
+            throw new ConflictException("Seul un événement PUBLIÉ peut être terminé.");
+        }
+
+        e.setStatut(StatutEvenement.TERMINE);
+        return toResponse(evenementRepository.save(e));
+    }
+
     private Evenement findOrThrow(Long id) {
         return evenementRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Événement introuvable avec l'id : " + id));
+                .orElseThrow(() -> new NotFoundException("Événement introuvable avec l'id : " + id));
     }
 
     private void appliquerRequest(Evenement e, EvenementRequest req) {

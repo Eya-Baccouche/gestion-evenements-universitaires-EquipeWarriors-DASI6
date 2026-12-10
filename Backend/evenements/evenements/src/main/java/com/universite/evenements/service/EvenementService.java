@@ -16,4 +16,5 @@ public interface EvenementService {
     EvenementResponse modifier(Long id, EvenementRequest request);
     EvenementResponse publier(Long id);
     EvenementResponse annuler(Long id);
+    EvenementResponse terminer(Long id);
 }

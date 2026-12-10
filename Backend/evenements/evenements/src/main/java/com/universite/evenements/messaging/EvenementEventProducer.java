@@ -11,7 +11,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.ArrayList;
 import java.util.Collections;
 
 @Service
@@ -35,7 +38,7 @@ public class EvenementEventProducer {
                 .nbTables(detail != null ? detail.getNbTables() : null)
                 .nbStands(detail != null ? detail.getNbStands() : null)
                 .materielsDemandes(detail != null && detail.getMaterielsDemandes() != null
-                        ? detail.getMaterielsDemandes()
+                        ? new ArrayList<>(detail.getMaterielsDemandes())
                         : Collections.emptyList())
                 .build();
 
@@ -70,12 +73,25 @@ public class EvenementEventProducer {
     }
 
     private void envoyer(String routingKey, Object payload) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    doSend(routingKey, payload);
+                }
+            });
+            return;
+        }
+        doSend(routingKey, payload);
+    }
+
+    private void doSend(String routingKey, Object payload) {
         try {
             rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, routingKey, payload);
             log.info("Événement RabbitMQ publié sur {} [{}]", RabbitMQConfig.EXCHANGE_NAME, routingKey);
         } catch (Exception ex) {
-            log.warn("Échec publication RabbitMQ [{}] : {}", routingKey, ex.getMessage());
+            log.error("Échec publication RabbitMQ sur {} [{}] : {}",
+                    RabbitMQConfig.EXCHANGE_NAME, routingKey, ex.getMessage(), ex);
         }
     }
 }
-

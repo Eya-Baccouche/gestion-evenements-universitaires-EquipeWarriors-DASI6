@@ -56,4 +56,9 @@ public class EvenementController {
     public ResponseEntity<EvenementResponse> annuler(@PathVariable Long id) {
         return ResponseEntity.ok(evenementService.annuler(id));
     }
+
+    @PutMapping("/{id}/complete")
+    public ResponseEntity<EvenementResponse> terminer(@PathVariable Long id) {
+        return ResponseEntity.ok(evenementService.terminer(id));
+    }
 }

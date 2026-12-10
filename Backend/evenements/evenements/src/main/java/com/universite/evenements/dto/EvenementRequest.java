@@ -2,6 +2,7 @@ package com.universite.evenements.dto;
 
 import com.universite.evenements.enums.TypeEvenement;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -43,4 +44,12 @@ public class EvenementRequest {
 
     @Valid
     private DetailEvenementRequest detail;
+
+    @AssertTrue(message = "La date de fin doit être strictement postérieure à la date de début")
+    public boolean isDateFinValide() {
+        if (dateDebut == null || dateFin == null) {
+            return true;
+        }
+        return dateFin.isAfter(dateDebut);
+    }
 }
