@@ -33,6 +33,10 @@ public class Competition {
     @Column(nullable = false)
     private LocalDateTime dateFin;
 
+    // Date et heure réelles de clôture (remplie uniquement lorsque la compétition passe à TERMINEE)
+    @Column(name = "date_cloture")
+    private LocalDateTime dateCloture;
+
     @Column(nullable = false)
     private Integer tailleEquipeMin;
 
