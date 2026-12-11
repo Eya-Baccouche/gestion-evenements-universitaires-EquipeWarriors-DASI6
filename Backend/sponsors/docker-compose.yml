@@ -1,0 +1,54 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sponsors-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: sponsors_db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    ports:
+      - "3307:3306"
+    volumes:
+      - sponsors_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  sponsors:
+    build: .
+    container_name: sponsors-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+    environment:
+      SERVER_PORT: 8083
+
+      # Base de donnees locale (conteneur mysql ci-dessus)
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/sponsors_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+
+      # Enregistrement Eureka sur le PC central (multi-PC)
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${CENTRAL_IP}:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: ${MY_IP}
+
+      # RabbitMQ sur le PC central
+      SPRING_RABBITMQ_HOST: ${CENTRAL_IP}
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+
+      # Keycloak sur le PC central
+      KEYCLOAK_ISSUER_URI: http://${CENTRAL_IP}:9090/realms/events
+
+      # Service Evenements (via Gateway ou IP du PC hebergeant evenements)
+      EVENEMENTS_SERVICE_URL: ${EVENEMENTS_SERVICE_URL:-http://${CENTRAL_IP}:8081/evenements}
+
+volumes:
+  sponsors_mysql_data:
