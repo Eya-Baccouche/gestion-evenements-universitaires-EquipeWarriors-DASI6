@@ -1,7 +1,6 @@
 package com.esprit.competitions.controller;
 
 import com.esprit.competitions.dto.CompetitionDTO;
-import com.esprit.competitions.dto.EvenementDTO;
 import com.esprit.competitions.dto.InscriptionDTO;
 import com.esprit.competitions.entity.Competition;
 import com.esprit.competitions.service.CompetitionService;
@@ -64,18 +63,41 @@ public class CompetitionController {
     }
 
     @GetMapping("/evenements")
-    public List<EvenementDTO> getAllEvenements() {
-        return competitionService.getAllEvenements();
+    public ResponseEntity<?> getAllEvenements() {
+        try {
+            return ResponseEntity.ok(competitionService.getAllEvenements());
+        } catch (FeignException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("Impossible de contacter le microservice Événements.");
+        }
     }
 
     @GetMapping("/evenements/{id}")
-    public EvenementDTO getEvenementById(@PathVariable("id") Long id) {
-        return competitionService.getEvenementById(id);
+    public ResponseEntity<?> getEvenementById(@PathVariable("id") Long id) {
+        try {
+            return ResponseEntity.ok(competitionService.getEvenementById(id));
+        } catch (FeignException ex) {
+            if (ex.status() == 404 || ex.status() == 500) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body("Événement introuvable avec l'ID : " + id);
+            }
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("Impossible de contacter le microservice Événements.");
+        }
     }
 
     @GetMapping("/{id}/evenement")
-    public EvenementDTO getEvenementOfCompetition(@PathVariable("id") Long id) {
-        return competitionService.getEvenementOfCompetition(id);
+    public ResponseEntity<?> getEvenementOfCompetition(@PathVariable("id") Long id) {
+        try {
+            return ResponseEntity.ok(competitionService.getEvenementOfCompetition(id));
+        } catch (FeignException ex) {
+            if (ex.status() == 404 || ex.status() == 500) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body("Événement associé introuvable pour la compétition ID : " + id);
+            }
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("Impossible de contacter le microservice Événements.");
+        }
     }
 
     @GetMapping("/{id}/inscriptions/{etudiantId}")
