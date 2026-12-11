@@ -1,13 +1,11 @@
-# Profil "dev" : test local sans Keycloak et (par defaut) sans Eureka ni RabbitMQ.
+# Profil "dev" : test local sans securite JWT interne, mais Eureka et RabbitMQ actifs par defaut.
 # Activer avec : SPRING_PROFILES_ACTIVE=dev
-# Pour tester via la gateway : EUREKA_ENABLED=true  (la securite JWT reste desactivee dans le service)
-# Pour tester RabbitMQ : RABBIT_LISTENER_ENABLED=true
 eureka:
   client:
-    enabled: ${EUREKA_ENABLED:false}
+    enabled: ${EUREKA_ENABLED:true}
 
 spring:
   rabbitmq:
     listener:
       simple:
-        auto-startup: ${RABBIT_LISTENER_ENABLED:false}
+        auto-startup: ${RABBIT_LISTENER_ENABLED:true}

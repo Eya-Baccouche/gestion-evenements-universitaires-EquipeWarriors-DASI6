@@ -10,17 +10,13 @@ import com.warriors.planning.services.ReservationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 /**
- * Consommateur RabbitMQ.
- * Reçoit "evenement.cree" depuis le microservice Événements.
- * Crée automatiquement une réservation EN_ATTENTE pour la salle demandée.
- * Idempotent : si une réservation active existe déjà pour cet événement → ignoré.
+ * Ancien consommateur en doublon désactivé : la queue planning.evenement.cree
+ * est déjà consommée par com.warriors.planning.consumer.EvenementConsumer (VerrouEvenementService).
  */
-@Component
 @RequiredArgsConstructor
 @Slf4j
 public class EvenementCreeConsumer {
