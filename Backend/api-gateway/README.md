@@ -20,8 +20,8 @@
 
 ## Routage Configuré
 
-* **Route directe :** `/Competitions&Equipes/**` → `lb://competitions-service` (Compétitions & Équipes).
-* **Découverte automatique Eureka :** `/<nom-du-service-en-minuscules>/**` → routage dynamique vers tous les autres microservices enregistrés (`evenements`, `feedback`, `fidelite`, `sponsors`, `planning`, `logistique`).
+* **Découverte automatique via Eureka :** `spring.cloud.gateway.discovery.locator.enabled=true` permet de router dynamiquement les requêtes vers l'ensemble des microservices enregistrés dans Eureka (`evenements`, `competitionEquipe`, `feedback`, `fidelite`, `sponsors`, `planning`, `logistique`) via `lb://<service-id>`.
+* **Routes directes :** des routes explicites peuvent être ajoutées dans `application.properties` lorsque le *context-path* d'un microservice diffère de son nom enregistré dans Eureka.
 
 ---
 
@@ -30,7 +30,7 @@
 ### Ordre de démarrage recommandé
 1. **Keycloak** (realm `events`, client `api-gateway` avec *Client authentication* activé et *Service accounts roles* coché).
 2. **Eureka Server**.
-3. **Microservices métier** (ex. `competitionEquipe`).
+3. **Microservices métier** enregistrés dans Eureka (`evenements`, `competitionEquipe`, `feedback`, `fidelite`, `sponsors`, `planning`, `logistique`).
 4. **API Gateway** (`ApiGatewayApplication.java`).
 
 ### Vérification de la sécurité (Postman)

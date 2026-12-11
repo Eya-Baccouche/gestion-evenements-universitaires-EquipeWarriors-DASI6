@@ -4,6 +4,7 @@ import com.esprit.competitions.client.EvenementClient;
 import com.esprit.competitions.dto.CompetitionDTO;
 import com.esprit.competitions.dto.CompetitionTermineeEvent;
 import com.esprit.competitions.dto.EvenementDTO;
+import com.esprit.competitions.dto.InscriptionDTO;
 import com.esprit.competitions.entity.*;
 import com.esprit.competitions.producer.CompetitionProducer;
 import com.esprit.competitions.repository.CompetitionRepository;
@@ -62,13 +63,23 @@ public class CompetitionService {
     public Competition changerStatut(Long id, StatutCompetition nouveauStatut) {
         Competition competition = getCompetitionById(id);
         competition.setStatut(nouveauStatut);
+        if (nouveauStatut == StatutCompetition.TERMINEE && competition.getDateCloture() == null) {
+            competition.setDateCloture(LocalDateTime.now());
+        }
         return competitionRepository.save(competition);
     }
 
     @Transactional
     public Competition cloturerCompetition(Long id) {
         Competition competition = getCompetitionById(id);
+
+        if (competition.getStatut() == StatutCompetition.TERMINEE) {
+            throw new IllegalStateException("La compétition '" + competition.getTitre() + "' est déjà clôturée.");
+        }
+
+        LocalDateTime dateCloture = LocalDateTime.now();
         competition.setStatut(StatutCompetition.TERMINEE);
+        competition.setDateCloture(dateCloture);
         competitionRepository.save(competition);
 
         // Récupérer le classement des équipes
@@ -91,7 +102,7 @@ public class CompetitionService {
                 .competitionId(competition.getId())
                 .titre(competition.getTitre())
                 .evenementId(competition.getEvenementId())
-                .dateCloture(LocalDateTime.now())
+                .dateCloture(dateCloture)
                 .equipeGagnanteId(equipeGagnanteId)
                 .nomEquipeGagnante(nomEquipeGagnante)
                 .participantIds(participantIds)
@@ -117,5 +128,10 @@ public class CompetitionService {
     public EvenementDTO getEvenementOfCompetition(Long competitionId) {
         Competition competition = getCompetitionById(competitionId);
         return evenementClient.findById(competition.getEvenementId());
+    }
+
+    public InscriptionDTO verifierInscriptionEtudiant(Long competitionId, Long etudiantId) {
+        Competition competition = getCompetitionById(competitionId);
+        return evenementClient.verifierInscription(competition.getEvenementId(), etudiantId);
     }
 }
