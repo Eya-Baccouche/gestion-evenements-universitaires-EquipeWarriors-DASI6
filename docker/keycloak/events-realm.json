@@ -1,0 +1,43 @@
+{
+  "realm": "events",
+  "enabled": true,
+  "displayName": "ESPRIT Campus - Gestion Événements",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "roles": {
+    "realm": [
+      { "name": "ORGANISATEUR", "description": "Organisateur d'événements et compétitions" },
+      { "name": "ETUDIANT", "description": "Étudiant participant" },
+      { "name": "JURY", "description": "Membre du jury d'évaluation" },
+      { "name": "SPONSOR", "description": "Partenaire / Sponsor" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "api-gateway",
+      "name": "API Gateway Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["*"],
+      "webOrigins": ["*"]
+    },
+    {
+      "clientId": "frontend",
+      "name": "Frontend React Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:*", "http://127.0.0.1:*"],
+      "webOrigins": ["*"]
+    }
+  ]
+}

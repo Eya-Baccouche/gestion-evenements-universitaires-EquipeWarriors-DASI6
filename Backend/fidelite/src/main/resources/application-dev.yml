@@ -1,0 +1,11 @@
+# Profil "dev" : test local sans securite JWT interne, mais Eureka et RabbitMQ actifs par defaut.
+# Activer avec : SPRING_PROFILES_ACTIVE=dev
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: ${RABBIT_LISTENER_ENABLED:true}

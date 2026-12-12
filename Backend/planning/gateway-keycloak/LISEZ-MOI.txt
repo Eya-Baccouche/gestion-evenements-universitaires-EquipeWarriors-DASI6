@@ -1,0 +1,20 @@
+GATEWAY (projet api-gateway) - 3 modifications
+
+1) pom.xml : ajouter dans <dependencies> (Spring Boot 3.2.5 : le nom est celui-ci)
+   <dependency>
+       <groupId>org.springframework.boot</groupId>
+       <artifactId>spring-boot-starter-security</artifactId>
+   </dependency>
+   <dependency>
+       <groupId>org.springframework.boot</groupId>
+       <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+   </dependency>
+
+2) Copier SecurityConfig.java a cote de ApiGatewayApplication.java
+
+3) application.properties :
+   - SUPPRIMER le bloc "spring.autoconfigure.exclude=..." (les 2 lignes ReactiveSecurity...)
+   - AJOUTER (meme realm que Planning) :
+     spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8089/realms/JobBoardKeycloack
+
+Attention : une fois active, toute requete vers la Gateway sans jeton recoit 401.
