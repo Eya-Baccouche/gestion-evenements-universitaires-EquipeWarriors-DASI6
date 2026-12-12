@@ -13,7 +13,7 @@
     
     <groupId>com.esprit</groupId>
     <artifactId>eureka-server</artifactId>
-    <version>1.0.0</version>
+    <version>0.0.1-SNAPSHOT</version>
     <name>eureka-server</name>
     <description>Serveur d'enregistrement et de découverte de services (Netflix Eureka)</description>
     

@@ -1,15 +1,4 @@
-# Stage 1 : Build Maven
-FROM maven:3.9.6-eclipse-temurin-17 AS build
-WORKDIR /app
-COPY pom.xml .
-RUN mvn dependency:go-offline -B
-COPY src ./src
-RUN mvn clean package -DskipTests -B
-
-# Stage 2 : Runtime léger JRE 17
-FROM eclipse-temurin:17-jre-alpine
-WORKDIR /app
-RUN apk add --no-cache curl
-COPY --from=build /app/target/*.jar app.jar
+FROM eclipse-temurin:17
 EXPOSE 8761
-ENTRYPOINT ["sh", "-c", "java ${JAVA_OPTS:-} -jar app.jar"]
+ADD target/eureka-server-0.0.1-SNAPSHOT.jar eureka-server.jar
+ENTRYPOINT ["java", "-jar", "eureka-server.jar"]

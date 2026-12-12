@@ -1,0 +1,206 @@
+services:
+  # ==================== 1. BASES DE DONNÉES (Images Docker Hub) ====================
+  postgres-db:
+    image: postgres:15.20-alpine3.24
+    container_name: postgres-db
+    restart: unless-stopped
+    ports:
+      - "5434:5432"
+    environment:
+      - POSTGRES_DB=competitions_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+
+  mysql-db:
+    image: mysql:8
+    container_name: mysql-db
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      - MYSQL_ALLOW_EMPTY_PASSWORD=yes
+      - MYSQL_DATABASE=sponsors_db
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+
+  mongo-db:
+    image: mongodb/mongodb-community-server:7.0-ubi9-slim
+    container_name: mongo-db
+    restart: unless-stopped
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  # ==================== 2. INFRASTRUCTURE (RabbitMQ, Keycloak, Eureka) ====================
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+
+  keycloak:
+    image: keycloak/keycloak:26.6
+    container_name: keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm
+    ports:
+      - "9090:8080"
+    environment:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=admin
+      - KC_HOSTNAME_STRICT=false
+      - KC_HTTP_ENABLED=true
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./docker/keycloak/events-realm.json:/opt/keycloak/data/import/events-realm.json:ro
+
+  eureka-server:
+    build: ./Backend/eureka-server
+    image: eureka-server:latest
+    container_name: eureka-server
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+
+  # ==================== 3. MICROSERVICES PRÊTS ====================
+  competition-equipe:
+    build: ./Backend/competitionEquipe
+    image: competition-equipe:latest
+    container_name: competition-equipe
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    depends_on:
+      - postgres-db
+      - rabbitmq
+      - keycloak
+      - eureka-server
+    environment:
+      - DB_HOST=postgres-db
+      - DB_PORT=5432
+      - DB_NAME=competitions_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
+      - EUREKA_INSTANCE_IP_ADDRESS=competition-equipe
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASS=guest
+      - KEYCLOAK_JWK_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
+
+  sponsors:
+    build: ./Backend/sponsors
+    image: sponsors:1.0
+    container_name: sponsors
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    depends_on:
+      - mysql-db
+      - rabbitmq
+      - keycloak
+      - eureka-server
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/sponsors_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.MySQLDialect
+      - SPRING_JPA_PROPERTIES_HIBERNATE_TEMP_USE_JDBC_METADATA_DEFAULTS=false
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
+      - EUREKA_INSTANCE_IP_ADDRESS=sponsors
+      - RABBITMQ_HOST=rabbitmq
+      - EVENEMENTS_SERVICE_URL=http://evenements:8081
+      - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
+
+  fidelite:
+    build: ./Backend/fidelite
+    image: fidelite:1.0
+    container_name: fidelite
+    restart: unless-stopped
+    ports:
+      - "8086:8086"
+    depends_on:
+      - mongo-db
+      - rabbitmq
+      - keycloak
+      - eureka-server
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - MONGODB_URI=mongodb://mongo-db:27017/fidelite
+      - EUREKA_URL=http://eureka-server:8761/eureka
+      - EUREKA_INSTANCE_IP_ADDRESS=fidelite
+      - RABBITMQ_HOST=rabbitmq
+      - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
+
+  logistique:
+    build: ./Backend/logistique
+    image: logistique:latest
+    container_name: logistique
+    restart: unless-stopped
+    ports:
+      - "8087:8087"
+    depends_on:
+      - postgres-db
+      - rabbitmq
+      - eureka-server
+    environment:
+      - SERVER_PORT=8087
+      - DB_HOST=postgres-db
+      - DB_PORT=5432
+      - DB_NAME=logistique_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
+      - EUREKA_INSTANCE_IP_ADDRESS=logistique
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASS=guest
+      - EVENEMENTS_SERVICE_URL=http://evenements:8081
+
+  # ==================== 4. API GATEWAY ====================
+  api-gateway:
+    build: ./Backend/api-gateway
+    image: api-gateway:latest
+    container_name: api-gateway
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    depends_on:
+      - eureka-server
+      - keycloak
+      - competition-equipe
+      - sponsors
+      - fidelite
+      - logistique
+    environment:
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
+      - EUREKA_INSTANCE_IP_ADDRESS=api-gateway
+      - KEYCLOAK_INTERNAL_URL=http://keycloak:8080
+      - KEYCLOAK_JWK_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
+
+  # ==================== 5. MICROSERVICES À AJOUTER PAR L'ÉQUIPE ====================
+  # Quand chaque collègue aura poussé son Dockerfile, il suffira d'ajouter son bloc ici :
+  # - evenements (MySQL -> mysql-db:3306/evenements_db, port 8081)
+  # - feedback   (PostgreSQL -> postgres-db:5432/feedbackdb, port 8084)
+  # - planning   (PostgreSQL -> postgres-db:5432/planning_db, port 8085)
+
+volumes:
+  postgres_data:
+  mysql_data:
+  mongo_data:
+  keycloak_data:

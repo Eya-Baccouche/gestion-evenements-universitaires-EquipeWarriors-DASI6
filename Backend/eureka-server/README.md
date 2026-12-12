@@ -1,53 +1,65 @@
-# 🌐 Eureka Server (Service Discovery)
+# Eureka Server (Service Discovery)
 
 - **Projet :** Gestion des Événements Universitaires (ESPRIT - 4DAS6)
 - **Équipe :** Warriors
-- **Technologies :** Spring Boot 3.3.4, Spring Cloud Netflix Eureka Server 2023.0.3, Java 17/21
-- **Rôle :** Annuaire centralisé et découverte dynamique de tous les microservices de la plateforme.
+- **Technologies :** Spring Boot 3.2.5, Spring Cloud Netflix Eureka Server 2023.0.1, Spring Boot Actuator, Java 17/21, Docker.
+- **Rôle :** Annuaire centralisé et serveur de découverte dynamique pour l'ensemble des microservices de la plateforme (Java Spring Boot et Python FastAPI).
 
 ---
 
-## 📌 Fonctionnalités
+## Fonctionnalités Clés
 
-* Enregistrement automatique et dynamique de chaque microservice dès son démarrage.
-* Détection en temps réel de l'état de santé des services (Heartbeats).
-* Fourniture des adresses réseau (IP/nom d'hôte et port dynamique) à l'API Gateway et aux clients OpenFeign pour le routage et le load balancing.
+* Enregistrement automatique et dynamique de chaque instance de microservice au démarrage.
+* Surveillance de la disponibilité en temps réel via les *heartbeats* et renouvellements de bail (*lease*).
+* Résolution dynamique des adresses réseau pour l'**API Gateway** (`lb://<service-id>`), **OpenFeign** et le client HTTP du microservice **Logistique**.
+* Exposition du endpoint de santé `/actuator/health` pour la supervision.
 
 ---
 
-## 🚀 Comment lancer Eureka Server ?
+## Lancement Local
 
-### Depuis IntelliJ IDEA :
-1. Importer le projet comme projet Maven (`pom.xml` > **Maven** > **Reload project**).
-2. Lancer la classe principale `EurekaServerApplication.java`.
+### Depuis IntelliJ IDEA
+1. Importer `pom.xml` comme projet Maven (**Maven > Reload Project**).
+2. Exécuter la classe principale `EurekaServerApplication.java`.
 
-### Depuis le terminal :
-```bash
+### Depuis le terminal
+```powershell
 mvn clean spring-boot:run
 ```
 
-Une fois démarré, le tableau de bord d'administration Eureka est accessible dans le navigateur pour visualiser en direct tous les microservices enregistrés.
+Une fois démarré, l'interface web d'administration Eureka permet de visualiser en direct l'état (`UP`) de tous les microservices enregistrés.
 
 ---
 
-## 🤝 Comment enregistrer votre microservice auprès d'Eureka ?
+## Conteneurisation (Docker)
 
-Pour que votre microservice apparaisse sur l'annuaire Eureka, ajoutez dans votre propre projet :
+Le service dispose d'un [`Dockerfile`](Dockerfile) basé sur `eclipse-temurin:17` empaquetant son archive exécutable `eureka-server-0.0.1-SNAPSHOT.jar` :
 
-1. **Dépendance dans votre `pom.xml` :**
-```xml
-<dependency>
-    <groupId>org.springframework.cloud</groupId>
-    <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
-</dependency>
-```
+1. Générer le `.jar` via Maven (`clean` puis `install`).
+2. Construire l'image ou lancer via le `docker-compose.yml` racine :
+   ```powershell
+   docker build -t eureka-server ./Backend/eureka-server
+   # ou depuis la racine du projet :
+   docker compose up -d --build eureka-server
+   ```
 
-2. **Configuration dans votre `application.properties` :**
-```properties
-spring.application.name=votre-nom-de-service
-eureka.client.service-url.defaultZone=http://localhost:8761/eureka/
-eureka.instance.prefer-ip-address=true
-```
+---
 
-3. **Annotation sur votre classe principale :**
-Ajouter `@EnableDiscoveryClient` au-dessus de votre classe `@SpringBootApplication`.
+## Enregistrer un Microservice auprès d'Eureka
+
+1. **Dépendance dans `pom.xml` :**
+   ```xml
+   <dependency>
+       <groupId>org.springframework.cloud</groupId>
+       <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+   </dependency>
+   ```
+
+2. **Propriétés dans `application.properties` :**
+   ```properties
+   spring.application.name=votre-service
+   eureka.client.service-url.defaultZone=http://${EUREKA_HOST:localhost}:${EUREKA_PORT}/eureka/
+   eureka.instance.prefer-ip-address=true
+   ```
+
+3. **Annotation sur la classe principale :** ajouter `@EnableDiscoveryClient` au-dessus de `@SpringBootApplication`.

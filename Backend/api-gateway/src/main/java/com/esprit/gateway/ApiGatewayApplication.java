@@ -17,8 +17,8 @@ import reactor.core.publisher.Mono;
 @EnableDiscoveryClient
 public class ApiGatewayApplication {
 
-    @Value("${KEYCLOAK_PUBLIC_URL:http://localhost:9090/realms/events}")
-    private String keycloakPublicUrl;
+    @Value("${KEYCLOAK_INTERNAL_URL:http://localhost:9090}")
+    private String keycloakInternalUrl;
 
     public static void main(String[] args) {
         SpringApplication.run(ApiGatewayApplication.class, args);
@@ -27,6 +27,11 @@ public class ApiGatewayApplication {
     @Bean
     public RouteLocator gatewayRoutes(RouteLocatorBuilder builder, ObjectMapper objectMapper) {
         return builder.routes()
+                // ==================== Proxy Keycloak OIDC (local, Radmin VPN, KillerCoda sans CORS) ====================
+                .route("keycloak-oidc", r -> r
+                        .path("/realms/**")
+                        .uri(keycloakInternalUrl))
+
                 // ==================== Documentation OpenAPI agrégée ====================
                 .route("openapi-competitionEquipe", r -> r
                         .path("/v3/api-docs/competitionEquipe")
@@ -155,16 +160,15 @@ public class ApiGatewayApplication {
                     ? (ObjectNode) components.get("securitySchemes")
                     : components.putObject("securitySchemes");
 
-            if (!securitySchemes.has("keycloakOAuth")) {
-                ObjectNode oauth = objectMapper.createObjectNode();
-                oauth.put("type", "oauth2");
-                oauth.put("description", "Connexion directe Keycloak (coller uniquement votre Client Secret — sans Postman)");
-                ObjectNode flows = oauth.putObject("flows");
-                ObjectNode clientCreds = flows.putObject("clientCredentials");
-                clientCreds.put("tokenUrl", keycloakPublicUrl + "/protocol/openid-connect/token");
-                clientCreds.putObject("scopes");
-                securitySchemes.set("keycloakOAuth", oauth);
-            }
+            // Force l'URL relative via la Gateway pour que Authorize fonctionne en local, Radmin VPN et KillerCoda
+            ObjectNode oauth = objectMapper.createObjectNode();
+            oauth.put("type", "oauth2");
+            oauth.put("description", "Connexion directe Keycloak via la Gateway (coller uniquement votre Client Secret)");
+            ObjectNode flows = oauth.putObject("flows");
+            ObjectNode clientCreds = flows.putObject("clientCredentials");
+            clientCreds.put("tokenUrl", "/realms/events/protocol/openid-connect/token");
+            clientCreds.putObject("scopes");
+            securitySchemes.set("keycloakOAuth", oauth);
 
             if (!securitySchemes.has("bearerAuth")) {
                 ObjectNode bearer = objectMapper.createObjectNode();

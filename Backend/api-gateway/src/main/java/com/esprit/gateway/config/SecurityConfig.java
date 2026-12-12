@@ -18,7 +18,7 @@ public class SecurityConfig {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .authorizeExchange(exchange -> exchange
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .pathMatchers("/eureka/**", "/actuator/**").permitAll()
+                        .pathMatchers("/eureka/**", "/actuator/**", "/realms/**").permitAll()
                         .pathMatchers("/swagger-ui/**", "/swagger-ui.html", "/webjars/**", "/swagger-resources/**", "/v3/api-docs/**", "/favicon.ico").permitAll()
                         .pathMatchers("/*/swagger-ui/**", "/*/swagger-ui.html", "/*/v3/api-docs/**").permitAll()
                         .anyExchange().authenticated()
