@@ -1,0 +1,36 @@
+# Feedback + PostgreSQL + RabbitMQ.
+#   docker compose up -d --build
+# Eureka et le service Evenements (Eya) tournent sur ta machine : on les atteint via host.docker.internal.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: feedbackdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports: ["5433:5432"]   # 5433 pour ne pas entrer en conflit avec un PostgreSQL local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d feedbackdb"]
+      interval: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"   # http://localhost:15672  guest / guest
+
+  feedback:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+    ports: ["8084:8084"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/feedbackdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-postgres}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://host.docker.internal:8761/eureka/
