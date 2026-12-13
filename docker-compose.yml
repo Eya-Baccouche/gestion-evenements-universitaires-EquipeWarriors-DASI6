@@ -110,7 +110,60 @@ services:
     networks:
       - warriors-net
 
-  # ==================== 6. POINT D'ENTRÉE UNIQUE (API Gateway) ====================
+  # ==================== 6. BASE DE DONNÉES (Événements) ====================
+  mysql-evenements:
+    image: mysql:8.0
+    container_name: esprit-mysql-evenements
+    environment:
+      MYSQL_DATABASE: evenements_db
+      MYSQL_ROOT_PASSWORD: ${EVENEMENTS_DB_PASSWORD:-root}
+    ports:
+      # Exposé sur 3307 sur l'hôte pour ne pas entrer en conflit avec MySQL Windows (3306)
+      - "3307:3306"
+    volumes:
+      - mysql_evenements_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${EVENEMENTS_DB_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - warriors-net
+
+  # ==================== 7. MICROSERVICE ÉVÉNEMENTS ====================
+  evenements-service:
+    build:
+      context: ./Backend/evenements/evenements
+    container_name: esprit-evenements
+    depends_on:
+      mysql-evenements:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      JAVA_OPTS: "-Xmx384m"
+      DB_HOST: mysql-evenements
+      DB_PORT: 3306
+      DB_NAME: evenements_db
+      DB_USER: root
+      DB_PASSWORD: ${EVENEMENTS_DB_PASSWORD:-root}
+      EUREKA_HOST: eureka-server
+      EUREKA_PORT: 8761
+      # En solo : utilise le nom Docker interne ; en multi-PC : renseigner HOST_IP=<IP_WIFI> dans .env
+      EUREKA_INSTANCE_IP_ADDRESS: ${HOST_IP:-evenements-service}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASS: ${RABBITMQ_PASS:-guest}
+    ports:
+      - "8081:8081"
+    networks:
+      - warriors-net
+
+  # ==================== 8. POINT D'ENTRÉE UNIQUE (API Gateway) ====================
   api-gateway:
     build:
       context: ./Backend/api-gateway
@@ -134,6 +187,7 @@ services:
 
 volumes:
   postgres_competitions_data:
+  mysql_evenements_data:
   keycloak_data:
 
 networks:
