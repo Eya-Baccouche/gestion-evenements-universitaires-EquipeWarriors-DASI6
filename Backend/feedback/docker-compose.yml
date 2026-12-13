@@ -21,7 +21,9 @@ services:
       - "15672:15672"   # http://localhost:15672  guest / guest
 
   feedback:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.multistage   # compile le jar dans l'image : pas de mvn a lancer avant
     depends_on:
       postgres:
         condition: service_healthy
