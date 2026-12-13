@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, Award, Building2, CalendarDays, Handshake, MapPin, Package, Sparkles, Trophy, Users } from 'lucide-react';
 import { competitionsApi } from '../competitionEquipe/competitionsApi';
 import { evenementsApi } from '../evenements/evenementsApi';
 import { fideliteApi } from '../fidelite/fideliteApi';
