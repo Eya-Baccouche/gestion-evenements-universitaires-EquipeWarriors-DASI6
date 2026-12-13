@@ -5,6 +5,7 @@ import { fideliteApi } from '../fidelite/fideliteApi';
 import { logistiqueApi } from '../logistique/logistiqueApi';
 import { sponsorsApi } from '../sponsors/sponsorsApi';
 import { PageHeader, StatCard, StatusBadge, LoadingState } from '../../core/ui/UI';
+import { useAuth } from '../../core/auth/AuthContext';
 
 export default function DashboardPage() {
   const { user } = useAuth();

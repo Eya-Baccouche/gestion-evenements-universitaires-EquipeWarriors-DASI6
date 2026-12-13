@@ -194,6 +194,19 @@ services:
       - KEYCLOAK_INTERNAL_URL=http://keycloak:8080
       - KEYCLOAK_JWK_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
 
+  # ==================== 4b. FRONTEND (React + Nginx) ====================
+  # http://localhost:3000 ; appelle la Gateway (8090) et Keycloak (9090) depuis le navigateur.
+  frontend:
+    build: ./Frontend
+    image: frontend:latest
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-gateway
+      - keycloak
+
   # ==================== 5. MICROSERVICES À AJOUTER PAR L'ÉQUIPE ====================
   # Quand chaque collègue aura poussé son Dockerfile, il suffira d'ajouter son bloc ici :
   # - evenements (MySQL -> mysql-db:3306/evenements_db, port 8081)
