@@ -1,4 +1,5 @@
-target
+target/*
+!target/feedback-*.jar
 .git
 .mvn/wrapper/maven-wrapper.jar
 HELP.md
