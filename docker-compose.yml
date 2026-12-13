@@ -63,6 +63,7 @@ services:
     volumes:
       - keycloak_data:/opt/keycloak/data
       - ./docker/keycloak/events-realm.json:/opt/keycloak/data/import/events-realm.json:ro
+      - ./docker/keycloak/themes/esprit-campus:/opt/keycloak/themes/esprit-campus:ro
 
   eureka-server:
     build: ./Backend/eureka-server

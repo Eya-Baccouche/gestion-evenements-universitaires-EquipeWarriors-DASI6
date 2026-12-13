@@ -1,12 +1,19 @@
 {
   "realm": "events",
   "enabled": true,
-  "displayName": "ESPRIT Campus - Gestion Événements",
+  "displayName": "ESPRIT Campus",
+  "loginTheme": "esprit-campus",
   "sslRequired": "external",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
+  "defaultRole": {
+    "name": "default-roles-events",
+    "composites": {
+      "realm": ["ETUDIANT"]
+    }
+  },
   "roles": {
     "realm": [
       { "name": "ORGANISATEUR", "description": "Organisateur d'événements et compétitions" },
@@ -36,7 +43,7 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
-      "redirectUris": ["http://localhost:*", "http://127.0.0.1:*"],
+      "redirectUris": ["*"],
       "webOrigins": ["*"]
     }
   ]

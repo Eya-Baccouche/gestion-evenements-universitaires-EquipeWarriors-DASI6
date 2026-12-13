@@ -9,8 +9,10 @@ import com.esprit.competitions.repository.EquipeRepository;
 import com.esprit.competitions.repository.EvaluationRepository;
 import com.esprit.competitions.repository.ProjetRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,10 +28,10 @@ public class EvaluationService {
     @Transactional
     public Evaluation evaluerProjet(EvaluationDTO dto) {
         Projet projet = projetRepository.findById(dto.getProjetId())
-                .orElseThrow(() -> new RuntimeException("Projet introuvable"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Projet introuvable"));
 
         if (evaluationRepository.existsByProjetIdAndJuryId(dto.getProjetId(), dto.getJuryId())) {
-            throw new RuntimeException("Ce jury a déjà évalué ce projet");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce jury a déjà évalué ce projet");
         }
 
         Evaluation evaluation = Evaluation.builder()
