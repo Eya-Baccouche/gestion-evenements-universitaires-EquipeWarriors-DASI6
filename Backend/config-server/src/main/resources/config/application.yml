@@ -1,0 +1,11 @@
+# Configuration commune a TOUS les services qui appellent le Config Server (reseau Docker du compose).
+# Hors Docker, le Config Server est absent (import "optional") : chaque service garde alors sa propre valeur.
+config:
+  source: config-server
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/
+  instance:
+    prefer-ip-address: true

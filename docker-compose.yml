@@ -73,6 +73,16 @@ services:
     ports:
       - "8761:8761"
 
+  # ==================== 2b. CONFIG SERVER (configuration centralisee) ====================
+  # Lit Backend/config-server/src/main/resources/config/*.yml et les sert aux services (port 8888).
+  config-server:
+    build: ./Backend/config-server
+    image: config-server:latest
+    container_name: config-server
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
+
   # ==================== 3. MICROSERVICES PRÊTS ====================
   competition-equipe:
     build: ./Backend/competitionEquipe
@@ -86,6 +96,7 @@ services:
       - rabbitmq
       - keycloak
       - eureka-server
+      - config-server
     environment:
       - DB_HOST=postgres-db
       - DB_PORT=5432
@@ -100,6 +111,7 @@ services:
       - RABBITMQ_USER=guest
       - RABBITMQ_PASS=guest
       - KEYCLOAK_JWK_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
+      - CONFIG_SERVER_URL=http://config-server:8888
 
   sponsors:
     build: ./Backend/sponsors
@@ -113,6 +125,7 @@ services:
       - rabbitmq
       - keycloak
       - eureka-server
+      - config-server
     environment:
       - SPRING_PROFILES_ACTIVE=dev
       - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/sponsors_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
@@ -124,6 +137,7 @@ services:
       - RABBITMQ_HOST=rabbitmq
       - EVENEMENTS_SERVICE_URL=http://evenements:8081
       - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
+      - CONFIG_SERVER_URL=http://config-server:8888
 
   fidelite:
     build: ./Backend/fidelite
@@ -137,6 +151,7 @@ services:
       - rabbitmq
       - keycloak
       - eureka-server
+      - config-server
     environment:
       - SPRING_PROFILES_ACTIVE=dev
       - MONGODB_URI=mongodb://mongo-db:27017/fidelite
@@ -144,6 +159,9 @@ services:
       - EUREKA_INSTANCE_IP_ADDRESS=fidelite
       - RABBITMQ_HOST=rabbitmq
       - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
 
   logistique:
     build: ./Backend/logistique
@@ -182,6 +200,7 @@ services:
       - "8090:8090"
     depends_on:
       - eureka-server
+      - config-server
       - keycloak
       - competition-equipe
       - sponsors
@@ -193,6 +212,7 @@ services:
       - EUREKA_INSTANCE_IP_ADDRESS=api-gateway
       - KEYCLOAK_INTERNAL_URL=http://keycloak:8080
       - KEYCLOAK_JWK_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
+      - CONFIG_SERVER_URL=http://config-server:8888
 
   # ==================== 4b. FRONTEND (React + Nginx) ====================
   # http://localhost:3000 ; appelle la Gateway (8090) et Keycloak (9090) depuis le navigateur.

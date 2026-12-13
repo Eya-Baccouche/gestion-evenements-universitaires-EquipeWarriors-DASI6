@@ -32,7 +32,7 @@ Valider le schéma demandé par le professeur : frontend -> API Gateway -> micro
 | 2 | Le rôle par défaut du realm importé ne contient pas `ETUDIANT`/`PARTICIPANT` (le composite n'est pas pris à l'import) : un nouvel inscrit n'a pas ces rôles. | Eya Baccouche | Déclarer le rôle `default-roles-events` avec ses composites dans `roles.realm`, ou affecter un groupe par défaut. |
 | 3 | Dockerfiles style TP (`ADD target/*.jar`) : `docker compose up --build` échoue si les jars n'existent pas. | Chaque propriétaire de service | Lancer `mvn clean install` avant, le documenter dans le README, ou passer en multistage. |
 | 4 | Feedback, Planning et Événements absents du compose racine : leurs routes ne sont pas testables de bout en bout depuis ce frontend. | Youssef (Feedback), Amal (Planning, aussi sans Dockerfile), Eya Ben Saber (Événements) | Ajouter leur bloc au compose (Feedback : image `youssefsaibi/feedback:v2.0`, profil `prod`). |
-| 5 | Pas de Config Server (présent sur le schéma du professeur). | Équipe | À confirmer avec le professeur si obligatoire. |
+| 5 | ~~Pas de Config Server~~ **Ajouté** (voir section 6). Reste : Feedback l'utilise déjà dans son code mais n'est pas dans le compose ; Logistique (Python) ne l'utilise pas ; Planning et Événements non branchés. | Équipe | Brancher les services restants (dépendance `spring-cloud-starter-config` + `spring.config.import=optional:configserver:...`). |
 | 6 | Deux realms Keycloak différents (`docker/keycloak/events-realm.json` et `Backend/keycloak/realm-events.json`, clients `frontend` vs `events-app`, rôles différents). | Équipe | Garder un seul realm de référence. |
 | 7 | Mot de passe de base de Feedback par défaut (`youssef10`) dans `application.properties`, donc dans le jar de l'image Docker Hub publique. | Youssef | Retirer la valeur par défaut, passer par variable d'environnement. |
 | 8 | Connexion non testée de bout en bout pour Feedback depuis ce frontend. | Youssef | Tester après ajout au compose (limite 4). |
@@ -43,3 +43,12 @@ Valider le schéma demandé par le professeur : frontend -> API Gateway -> micro
 2. `docker compose up -d --build` à la racine.
 3. Ouvrir http://localhost:3000 (frontend) et http://localhost:9090 (Keycloak, admin/admin).
 4. Créer un utilisateur dans le realm `events`, lui donner `ETUDIANT`/`PARTICIPANT` et l'attribut `user_id`.
+
+## 6. Config Server (ajouté ensuite)
+
+- Nouveau service `Backend/config-server` (Spring Cloud Config, port 8888, mode `native`) : il sert les fichiers de `src/main/resources/config/`. Fichier commun `application.yml` : adresse d'Eureka (`http://eureka-server:8761/eureka/`) et marqueur `config.source`.
+- Branché sur l'API Gateway, Compétitions, Sponsors et Fidélité, avec `spring.config.import=optional:configserver:...` : un service démarre même si le Config Server est absent.
+- Ajouté au `docker-compose.yml` (`config-server`, avec `depends_on` des 4 services).
+- Test : les 4 services journalisent `Located environment`, Eureka les voit tous `UP`, la Gateway répond toujours 401 sans token et 200 avec.
+- Erreur rencontrée puis corrigée : l'adresse d'Eureka servie avec un `\` devant (échappement) cassait l'enregistrement, et le Config Server ne résout pas ses propres variables d'environnement ; l'adresse du compose est donc écrite en dur dans son fichier.
+- Limite : la valeur en dur ne vaut que pour le réseau Docker. Hors Docker, le Config Server est absent et chaque service garde sa propre configuration. Les services démarrés avant le Config Server continuent sans lui : redémarrer (ou ajouter un `healthcheck` + `depends_on: condition: service_healthy`).
