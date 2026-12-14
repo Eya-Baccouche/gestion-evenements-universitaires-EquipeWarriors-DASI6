@@ -35,7 +35,7 @@ Valider le schéma demandé par le professeur : frontend -> API Gateway -> micro
 | 5 | ~~Pas de Config Server~~ **Ajouté** (voir section 6). Reste : Feedback l'utilise déjà dans son code mais n'est pas dans le compose ; Logistique (Python) ne l'utilise pas ; Planning et Événements non branchés. | Équipe | Brancher les services restants (dépendance `spring-cloud-starter-config` + `spring.config.import=optional:configserver:...`). |
 | 6 | Deux realms Keycloak différents (`docker/keycloak/events-realm.json` et `Backend/keycloak/realm-events.json`, clients `frontend` vs `events-app`, rôles différents). | Équipe | Garder un seul realm de référence. |
 | 7 | Mot de passe de base de Feedback par défaut (`youssef10`) dans `application.properties`, donc dans le jar de l'image Docker Hub publique. | Youssef | Retirer la valeur par défaut, passer par variable d'environnement. |
-| 8 | ~~Feedback non testé~~ **Testé** via la Gateway (section 7). Reste non vérifié : le +20 points Fidélité par RabbitMQ pour ce compose (Fidélité est en profil `dev`, `/loyalty/me` répond pour un participant fixe 123). | Youssef + Hana | Passer Fidélité en profil sécurisé et refaire le test. |
+| 8 | ~~Feedback non testé~~ **Testé** via la Gateway, y compris le lien RabbitMQ vers Fidélité (section 7). | - | - |
 
 ## 5. Reproduire le test
 
@@ -59,3 +59,5 @@ Valider le schéma demandé par le professeur : frontend -> API Gateway -> micro
 - Test via la Gateway avec de vrais tokens : sans token 401 ; participant lit 200 ; participant crée un intervenant 403 ; organisateur crée un intervenant 201 ; organisateur dépose un avis 403 ; participant dépose un avis 201.
 - Feedback reçoit bien sa configuration du Config Server (`Located environment: name=feedback`).
 - Correction d'ordre de démarrage : `healthcheck` sur `config-server` et `depends_on: condition: service_healthy` pour les 5 services qui l'utilisent. Avant, Feedback démarrait trop tôt et continuait sans configuration.
+- **Lien RabbitMQ Feedback -> Fidélité vérifié** (en lisant le compte avec `GET /loyalty/accounts/7`, réservé ADMIN/ORGANISATEUR, donc sans dépendre du profil `dev` de Fidélité) : avant 20 points ; un avis du participant 7 renvoie 201 ; Fidélité journalise `Evenement recu : avis.envoye` ; après 40 points avec un mouvement `AVIS +20` ; un 2e avis identique renvoie 409 et les points restent à 40.
+- Limite restante : l'événement de l'avis n'est pas contrôlé (Événements absent du compose) : un avis est accepté pour n'importe quel numéro d'événement.
