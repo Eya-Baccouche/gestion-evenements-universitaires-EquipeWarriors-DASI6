@@ -1,0 +1,211 @@
+/* ESPRIT Campus : connexion et inscription avancees.
+   Charge apres esprit-campus.css : les selecteurs "html body ..." gagnent sur les regles existantes. */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap');
+
+:root {
+  --ec-ink: #0b0e14;
+  --ec-panel: #121826;
+  --ec-panel-2: #171e2e;
+  --ec-line: rgba(255, 255, 255, 0.10);
+  --ec-text: #f4f6fb;
+  --ec-muted: #8b97ad;
+  --ec-red: #e11d48;
+  --ec-red-deep: #be123c;
+  --ec-blue: #5b8def;
+  --ec-amber: #f5b942;
+  --ec-ok: #34d399;
+  --ec-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --ec-body: 'Instrument Sans', 'Inter', system-ui, sans-serif;
+}
+
+html body {
+  font-family: var(--ec-body) !important;
+  background-color: var(--ec-ink) !important;
+  background-image: none !important;
+}
+
+/* ---------- Mise en page : panneau gauche + formulaire ---------- */
+html body .pf-v5-c-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+html body .pf-v5-c-login__container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 2rem max(16px, env(safe-area-inset-right, 0px)) 2rem max(16px, env(safe-area-inset-left, 0px));
+  grid-template-columns: none !important;
+  grid-template-areas: none !important;
+}
+
+.ec-aside { display: none; }
+
+@media (min-width: 980px) {
+  html body .pf-v5-c-login { grid-template-columns: minmax(0, 1.2fr) minmax(460px, 0.8fr); }
+  html body .pf-v5-c-login__container { max-width: 540px; padding: 3rem 3.5rem; }
+  .ec-aside { display: flex; }
+}
+
+/* ---------- Panneau gauche : la semaine type du campus ---------- */
+.ec-aside {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 3rem 3.5rem;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(225, 29, 72, 0.22), transparent 55%),
+    linear-gradient(180deg, #0f1522 0%, var(--ec-ink) 100%);
+  border-right: 1px solid var(--ec-line);
+}
+
+.ec-brand { display: flex; align-items: center; gap: 0.75rem; font-family: var(--ec-display); font-weight: 700; font-size: 1.05rem; color: var(--ec-text); }
+.ec-brand-mark { width: 14px; height: 14px; border-radius: 4px; background: var(--ec-red); box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.25); }
+
+.ec-lead { max-width: 30ch; }
+.ec-lead h2 {
+  margin: 0 0 0.9rem;
+  font-family: var(--ec-display);
+  font-weight: 800;
+  font-size: clamp(2.1rem, 3.4vw, 3.3rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  color: var(--ec-text);
+  text-wrap: balance;
+}
+.ec-lead p { margin: 0; color: var(--ec-muted); font-size: 1.02rem; line-height: 1.55; max-width: 44ch; }
+
+/* le planning */
+.ec-week { border: 1px solid var(--ec-line); border-radius: 18px; background: rgba(18, 24, 38, 0.72); padding: 1rem 1rem 1.1rem; }
+.ec-week-title { margin: 0 0 0.75rem 0.25rem; color: var(--ec-muted); font-size: 0.82rem; }
+.ec-days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
+.ec-day { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
+.ec-day-name { font-family: var(--ec-display); font-weight: 700; font-size: 0.8rem; color: var(--ec-muted); padding: 0 0.25rem 0.35rem; border-bottom: 1px solid var(--ec-line); }
+.ec-chip {
+  --c: var(--ec-red);
+  display: flex; flex-direction: column; gap: 0.15rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 10px;
+  border-left: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  min-width: 0;
+}
+.ec-chip b { font-size: 0.78rem; font-weight: 600; line-height: 1.2; color: var(--ec-text); overflow-wrap: anywhere; }
+.ec-chip span { font-size: 0.7rem; color: var(--ec-muted); }
+.ec-chip.is-blue { --c: var(--ec-blue); }
+.ec-chip.is-amber { --c: var(--ec-amber); }
+.ec-chip.is-tall { min-height: 5.2rem; }
+.ec-chip.is-gap { visibility: hidden; }
+
+.ec-points { display: grid; gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
+.ec-points li { display: flex; gap: 0.7rem; align-items: baseline; color: #c3cde0; font-size: 0.95rem; line-height: 1.4; }
+.ec-points li::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ec-red); transform: translateY(-1px); }
+
+/* une seule mise en scene a l'arrivee : les pastilles du planning */
+@media (prefers-reduced-motion: no-preference) {
+  .ec-chip { animation: ec-in 520ms cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 70ms + 150ms); }
+  @keyframes ec-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}
+
+/* ---------- Colonne formulaire ---------- */
+html body #kc-header { margin: 0 !important; text-align: left !important; }
+html body #kc-header-wrapper {
+  width: 150px !important; height: 58px !important; padding: 6px 12px !important;
+  border-radius: 12px !important; background-size: 124px auto !important; box-shadow: none !important;
+  border: 1px solid var(--ec-line) !important;
+}
+
+html body .pf-v5-c-login__main {
+  background: var(--ec-panel) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--ec-line) !important;
+  border-top: 1px solid var(--ec-line) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45) !important;
+  padding: 0.5rem 0.25rem;
+}
+
+html body #kc-page-title {
+  font-family: var(--ec-display) !important;
+  font-weight: 800 !important;
+  font-size: 1.85rem !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.03em !important;
+  text-wrap: balance;
+}
+
+html body label, html body .pf-v5-c-form__label-text { font-size: 0.82rem !important; font-weight: 500 !important; color: #b9c4d8 !important; letter-spacing: 0 !important; }
+
+html body .pf-v5-c-form-control,
+html body .pf-v5-c-form-control > input,
+html body input[type='text'], html body input[type='password'], html body input[type='email'] {
+  min-height: 48px;
+  border-radius: 10px !important;
+  background-color: var(--ec-ink) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  font-size: 0.97rem !important;
+}
+html body .pf-v5-c-form-control:focus-within,
+html body input:focus-visible {
+  border-color: var(--ec-red) !important;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.30) !important;
+}
+
+html body #kc-login, html body #kc-form-buttons input[type='submit'], html body button[type='submit'], html body input[type='submit'] {
+  min-height: 50px;
+  border-radius: 10px !important;
+  font-family: var(--ec-display) !important;
+  font-weight: 700 !important;
+  font-size: 1rem !important;
+  background: var(--ec-red) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 14px 30px rgba(225, 29, 72, 0.28) !important;
+}
+html body #kc-login:hover, html body button[type='submit']:hover, html body input[type='submit']:hover { background: var(--ec-red-deep) !important; transform: none !important; }
+html body button[type='submit'].is-loading, html body input[type='submit'].is-loading { opacity: 0.7; pointer-events: none; }
+
+/* ---------- Ajouts : force du mot de passe, aide, majuscules ---------- */
+.ec-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 0.55rem; }
+.ec-meter i { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); transition: background 160ms; }
+.ec-meter[data-score='1'] i:nth-child(-n+1) { background: #f43f5e; }
+.ec-meter[data-score='2'] i:nth-child(-n+2) { background: var(--ec-amber); }
+.ec-meter[data-score='3'] i:nth-child(-n+3) { background: #a3e635; }
+.ec-meter[data-score='4'] i { background: var(--ec-ok); }
+.ec-hint { margin: 0.45rem 0 0; font-size: 0.78rem; color: var(--ec-muted); min-height: 1.1em; }
+.ec-rules { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0.35rem 0 0; padding: 0; list-style: none; font-size: 0.76rem; color: var(--ec-muted); }
+.ec-rules li::before { content: '\25CB\00a0'; }
+.ec-rules li.is-ok { color: var(--ec-ok); }
+.ec-rules li.is-ok::before { content: '\2713\00a0'; }
+.ec-hint.is-bad { color: #fb7185; }
+.ec-hint.is-ok { color: var(--ec-ok); }
+.ec-caps { margin: 0.45rem 0 0; font-size: 0.78rem; color: var(--ec-amber); }
+
+html body .pf-v5-c-form__group:focus-within .pf-v5-c-form__label-text { color: var(--ec-text) !important; }
+html body a:focus-visible, html body button:focus-visible { outline: 3px solid rgba(225, 29, 72, 0.55); outline-offset: 2px; }
+
+/* ---------- En-tete de la carte : langue en haut a droite, titre pleine largeur ---------- */
+html body .pf-v5-c-login__main-header { display: flex !important; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+html body .pf-v5-c-login__main-header #kc-page-title { flex: 1 1 100%; order: 2; margin: 0 !important; }
+html body .pf-v5-c-login__main-header-utilities { order: 1; margin-left: auto !important; width: auto !important; flex: none; }
+html body .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { min-height: 34px; width: auto; }
+html body .pf-v5-c-login__main-header-utilities select { min-height: 34px !important; font-size: 0.8rem !important; padding: 0 1.75rem 0 0.6rem !important; }
+
+/* l'ancienne regle fixe Inter sur le conteneur : on reprend la police du texte ici */
+html body .pf-v5-c-login, html body .pf-v5-c-login input, html body .pf-v5-c-login select, html body .pf-v5-c-login button { font-family: var(--ec-body) !important; }
+
+/* panneau gauche colle en haut meme si le formulaire depasse la hauteur de l'ecran */
+html body .pf-v5-c-login { align-items: start !important; align-content: start !important; }
+.ec-aside { align-self: start; }
+html body .pf-v5-c-login__container { align-self: start; min-height: 100vh; }
