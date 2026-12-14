@@ -1,4 +1,4 @@
-/* ESPRIT Campus : panneau d'accueil, ordre des champs, force du mot de passe, Verr. Maj. */
+/* ESPRIT Campus : fond anime, halo de la carte, ordre des champs, force du mot de passe, Verr. Maj. */
 (function () {
   'use strict';
 
@@ -7,47 +7,28 @@
     else fn();
   }
 
-  // Texte statique uniquement (aucune donnee utilisateur), donc innerHTML est sans risque ici.
-  var ASIDE = '' +
-    '<div class="ec-brand"><span class="ec-brand-mark"></span>ESPRIT Campus Events</div>' +
-    '<div class="ec-lead">' +
-      '<h2>Toute la vie du campus, sur un seul planning.</h2>' +
-      '<p>Conférences, hackathons, forums partenaires : réserve ta place, forme ton équipe et retrouve tes points.</p>' +
-    '</div>' +
-    '<div class="ec-week" aria-hidden="true">' +
-      '<p class="ec-week-title">Exemple de semaine sur le campus</p>' +
-      '<div class="ec-days">' +
-        day('Lun', chip('Conférence IA', 'Amphi A · 14 h', '', 1)) +
-        day('Mar', chip('Hackathon', '48 h · équipes de 4', 'is-amber is-tall', 2), chip('Atelier', 'Salle B12', 'is-blue', 3)) +
-        day('Mer', chip('Forum partenaires', 'Hall · 10 h', 'is-blue is-tall', 4)) +
-        day('Jeu', chip('Match de robots', 'Gymnase · 16 h', 'is-amber', 5), chip('Atelier', 'Salle C3', '', 6)) +
-        day('Ven', chip('Remise des prix', 'Amphi A · 17 h', 'is-tall', 7)) +
-      '</div>' +
-    '</div>' +
-    '<ul class="ec-points">' +
-      '<li>Réserve ta place et gagne des points de fidélité.</li>' +
-      '<li>Forme une équipe pour les compétitions.</li>' +
-      '<li>Donne ton avis sur les événements suivis.</li>' +
-    '</ul>';
-
-  function chip(title, meta, cls, i) {
-    return '<div class="ec-chip ' + cls + '" style="--i:' + i + '"><b>' + title + '</b><span>' + meta + '</span></div>';
-  }
-  function day(name) {
-    var rest = Array.prototype.slice.call(arguments, 1).join('');
-    return '<div class="ec-day"><div class="ec-day-name">' + name + '</div>' + rest + '</div>';
-  }
-
-  function addAside() {
-    var root = document.querySelector('.pf-v5-c-login');
-    if (!root || document.querySelector('.ec-aside')) return;
-    var aside = document.createElement('aside');
-    aside.className = 'ec-aside';
-    aside.innerHTML = ASIDE;
-    root.insertBefore(aside, root.firstChild);
-  }
-
   function group(input) { return input && input.closest('.pf-v5-c-form__group'); }
+
+  // Fond : trois halos qui derivent lentement (le mouvement est coupe en CSS si l'utilisateur prefere moins d'animation).
+  function addBackground() {
+    if (document.querySelector('.ec-bg')) return;
+    var bg = document.createElement('div');
+    bg.className = 'ec-bg';
+    bg.setAttribute('aria-hidden', 'true');
+    bg.innerHTML = '<i class="ec-orb ec-orb-red"></i><i class="ec-orb ec-orb-blue"></i><i class="ec-orb ec-orb-amber"></i><i class="ec-grid"></i>';
+    document.body.insertBefore(bg, document.body.firstChild);
+  }
+
+  // Halo : un reflet suit la souris sur le bord de la carte.
+  function addSpotlight() {
+    var card = document.querySelector('.pf-v5-c-login__main');
+    if (!card) return;
+    card.addEventListener('pointermove', function (e) {
+      var r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  }
 
   // Prenom, nom, e-mail, identifiant, puis mots de passe (Keycloak met l'identifiant en premier).
   function reorderRegisterFields() {
@@ -55,8 +36,7 @@
     if (!form) return;
     var submit = form.querySelector('input[type="submit"], button[type="submit"]');
     var anchor = submit && submit.closest('.pf-v5-c-form__group, #kc-form-buttons');
-    var ids = ['firstName', 'lastName', 'email', 'username', 'password', 'password-confirm'];
-    ids.forEach(function (id) {
+    ['firstName', 'lastName', 'email', 'username', 'password', 'password-confirm'].forEach(function (id) {
       var g = group(document.getElementById(id));
       if (g && anchor && g.parentNode === anchor.parentNode) g.parentNode.insertBefore(g, anchor);
     });
@@ -89,6 +69,18 @@
     var host = group(pw);
     host.appendChild(meter); host.appendChild(hint); host.appendChild(rules);
 
+    var matchHint = document.createElement('p');
+    matchHint.className = 'ec-hint';
+    matchHint.setAttribute('aria-live', 'polite');
+    group(confirm).appendChild(matchHint);
+
+    function checkMatch() {
+      if (!confirm.value) { matchHint.textContent = ''; matchHint.className = 'ec-hint'; return; }
+      var same = confirm.value === pw.value;
+      matchHint.textContent = same ? 'Les mots de passe correspondent.' : 'Les mots de passe sont différents.';
+      matchHint.className = 'ec-hint ' + (same ? 'is-ok' : 'is-bad');
+    }
+
     function update() {
       var v = pw.value, score = 0;
       RULES.forEach(function (r, i) {
@@ -102,18 +94,6 @@
       checkMatch();
     }
 
-    var matchHint = document.createElement('p');
-    matchHint.className = 'ec-hint';
-    matchHint.setAttribute('aria-live', 'polite');
-    group(confirm).appendChild(matchHint);
-
-    function checkMatch() {
-      if (!confirm.value) { matchHint.textContent = ''; matchHint.className = 'ec-hint'; return; }
-      var same = confirm.value === pw.value;
-      matchHint.textContent = same ? 'Les mots de passe correspondent.' : 'Les mots de passe sont différents.';
-      matchHint.className = 'ec-hint ' + (same ? 'is-ok' : 'is-bad');
-    }
-
     pw.addEventListener('input', update);
     confirm.addEventListener('input', checkMatch);
   }
@@ -125,8 +105,7 @@
     note.className = 'ec-caps';
     note.textContent = 'Verr. Maj. est activé.';
     note.hidden = true;
-    var host = group(pw) || pw.parentNode;
-    host.appendChild(note);
+    (group(pw) || pw.parentNode).appendChild(note);
     function check(e) { if (e.getModifierState) note.hidden = !e.getModifierState('CapsLock'); }
     pw.addEventListener('keydown', check);
     pw.addEventListener('keyup', check);
@@ -144,7 +123,8 @@
   }
 
   ready(function () {
-    addAside();
+    addBackground();
+    addSpotlight();
     reorderRegisterFields();
     addStrength();
     addCapsLockWarning();
