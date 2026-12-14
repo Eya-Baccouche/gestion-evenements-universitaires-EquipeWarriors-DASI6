@@ -1,6 +1,7 @@
 package com.warriors.feedback.intervenants.service;
 
 import com.warriors.feedback.feedback.client.EvenementsClient;
+import feign.FeignException;
 import com.warriors.feedback.intervenants.model.Affectation;
 import com.warriors.feedback.intervenants.model.Intervenant;
 import com.warriors.feedback.intervenants.repository.AffectationRepository;
@@ -37,6 +38,8 @@ public class IntervenantService {
         }
         try {
             evenementsClient.getEvenement(affectation.getEvenementId());
+        } catch (FeignException.NotFound e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Evenement introuvable");
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Service Evenements indisponible, reessayez");

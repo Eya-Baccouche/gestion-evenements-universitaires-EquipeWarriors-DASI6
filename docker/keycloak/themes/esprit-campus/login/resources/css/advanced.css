@@ -1,0 +1,203 @@
+/* ESPRIT Campus : connexion et inscription (formulaire seul, fond d'aurore).
+   Charge apres esprit-campus.css : les selecteurs "html body ..." gagnent sur les regles existantes. */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap');
+
+:root {
+  --ec-ink: #070a11;
+  --ec-card: rgba(14, 19, 32, 0.72);
+  --ec-line: rgba(255, 255, 255, 0.10);
+  --ec-text: #f4f6fb;
+  --ec-muted: #8b97ad;
+  --ec-red: #e11d48;
+  --ec-red-deep: #be123c;
+  --ec-rose: #fb7185;
+  --ec-blue: #5b8def;
+  --ec-amber: #f5b942;
+  --ec-ok: #34d399;
+  --ec-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --ec-body: 'Instrument Sans', 'Inter', system-ui, sans-serif;
+}
+
+html body {
+  font-family: var(--ec-body) !important;
+  background-color: var(--ec-ink) !important;
+  background-image: none !important;
+  min-height: 100vh;
+}
+
+/* ---------- Fond : trois halos qui derivent + grille qui s'efface vers les bords ---------- */
+.ec-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.ec-orb { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.55; will-change: transform; }
+.ec-orb-red   { width: 52vmax; height: 52vmax; left: -14vmax; top: -18vmax; background: radial-gradient(circle, var(--ec-red), transparent 68%); }
+.ec-orb-blue  { width: 46vmax; height: 46vmax; right: -16vmax; top: 12vmax;  background: radial-gradient(circle, var(--ec-blue), transparent 68%); opacity: 0.38; }
+.ec-orb-amber { width: 38vmax; height: 38vmax; left: 20vmax; bottom: -22vmax; background: radial-gradient(circle, var(--ec-amber), transparent 68%); opacity: 0.22; }
+.ec-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse at 50% 45%, #000 0%, transparent 72%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ec-orb-red   { animation: ec-drift-a 26s ease-in-out infinite alternate; }
+  .ec-orb-blue  { animation: ec-drift-b 32s ease-in-out infinite alternate; }
+  .ec-orb-amber { animation: ec-drift-c 38s ease-in-out infinite alternate; }
+  @keyframes ec-drift-a { to { transform: translate(14vmax, 10vmax) scale(1.12); } }
+  @keyframes ec-drift-b { to { transform: translate(-12vmax, -8vmax) scale(0.92); } }
+  @keyframes ec-drift-c { to { transform: translate(-10vmax, -6vmax) scale(1.18); } }
+}
+
+/* ---------- Mise en page : une seule colonne centree ---------- */
+html body .pf-v5-c-login {
+  position: relative; z-index: 1;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 100vh;
+  padding: 0 !important;
+  background: transparent !important;
+}
+html body .pf-v5-c-login__container {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.1rem;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 2rem max(16px, env(safe-area-inset-right, 0px)) 2rem max(16px, env(safe-area-inset-left, 0px));
+  grid-template-columns: none !important;
+  grid-template-areas: none !important;
+}
+
+/* logo ESPRIT : pastille blanche centree */
+html body #kc-header { margin: 0 !important; text-align: center !important; }
+html body #kc-header-wrapper {
+  width: 156px !important; height: 60px !important; padding: 6px 12px !important;
+  border-radius: 14px !important; background-size: 128px auto !important;
+  border: 1px solid rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 6px rgba(255, 255, 255, 0.05) !important;
+}
+
+/* ---------- Carte en verre avec bord lumineux qui suit la souris ---------- */
+html body .pf-v5-c-login__main {
+  --mx: 50%; --my: 0px;
+  position: relative;
+  background: var(--ec-card) !important;
+  backdrop-filter: blur(26px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.08) inset !important;
+  padding: 1.1rem 0.6rem 0.9rem;
+}
+html body .pf-v5-c-login__main::before {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: radial-gradient(300px circle at var(--mx) var(--my), rgba(251, 113, 133, 0.95), rgba(255, 255, 255, 0.10) 55%, rgba(255, 255, 255, 0.10));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+html body .pf-v5-c-login__main::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(420px circle at var(--mx) var(--my), rgba(225, 29, 72, 0.10), transparent 60%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html body .pf-v5-c-login__main { animation: ec-card-in 640ms cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes ec-card-in { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+}
+
+/* en-tete de la carte : langue en haut a droite, titre pleine largeur */
+html body .pf-v5-c-login__main-header { display: flex !important; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+html body .pf-v5-c-login__main-header #kc-page-title { flex: 1 1 100%; order: 2; margin: 0 !important; }
+html body .pf-v5-c-login__main-header-utilities { order: 1; margin-left: auto !important; width: auto !important; flex: none; }
+html body .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { min-height: 34px; width: auto; }
+html body .pf-v5-c-login__main-header-utilities select { min-height: 34px !important; font-size: 0.8rem !important; padding: 0 1.75rem 0 0.6rem !important; }
+
+html body #kc-page-title {
+  font-family: var(--ec-display) !important;
+  font-weight: 800 !important;
+  font-size: 1.95rem !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.03em !important;
+  text-wrap: balance;
+}
+
+/* ---------- Champs avec icone ---------- */
+html body label, html body .pf-v5-c-form__label-text { font-size: 0.82rem !important; font-weight: 500 !important; color: #b9c4d8 !important; letter-spacing: 0 !important; }
+html body .pf-v5-c-form__group:focus-within .pf-v5-c-form__label-text { color: var(--ec-text) !important; }
+
+html body .pf-v5-c-form-control,
+html body .pf-v5-c-form-control > input,
+html body input[type='text'], html body input[type='password'], html body input[type='email'] {
+  min-height: 50px;
+  border-radius: 12px !important;
+  background-color: rgba(5, 8, 14, 0.7) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  font-size: 0.98rem !important;
+}
+html body input#username, html body input#email, html body input#firstName, html body input#lastName, html body input#password, html body input#password-confirm {
+  padding-left: 46px !important;
+  background-repeat: no-repeat !important;
+  background-position: 15px center !important;
+  background-size: 18px 18px !important;
+}
+html body input#username, html body input#firstName, html body input#lastName {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b97ad' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8'/%3E%3C/svg%3E") !important;
+}
+html body input#email {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b97ad' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='3'/%3E%3Cpath d='m4 7 8 6 8-6'/%3E%3C/svg%3E") !important;
+}
+html body input#password, html body input#password-confirm {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b97ad' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='3'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") !important;
+}
+html body .pf-v5-c-form-control:focus-within,
+html body input:focus-visible {
+  border-color: var(--ec-rose) !important;
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.22), 0 0 30px rgba(225, 29, 72, 0.18) !important;
+}
+
+/* ---------- Bouton principal ---------- */
+html body #kc-login, html body #kc-form-buttons input[type='submit'], html body button[type='submit'], html body input[type='submit'] {
+  position: relative; overflow: hidden;
+  min-height: 52px;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  font-size: 1.02rem !important;
+  background: linear-gradient(135deg, #f43f5e 0%, var(--ec-red) 45%, var(--ec-red-deep) 100%) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset, 0 16px 36px rgba(225, 29, 72, 0.35) !important;
+  transition: transform 160ms ease, box-shadow 160ms ease !important;
+}
+html body #kc-login:hover, html body button[type='submit']:hover, html body input[type='submit']:hover {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset, 0 20px 44px rgba(225, 29, 72, 0.45) !important;
+}
+html body #kc-login:active, html body button[type='submit']:active { transform: translateY(0) !important; }
+html body button[type='submit'].is-loading, html body input[type='submit'].is-loading { opacity: 0.7; pointer-events: none; }
+
+/* liens secondaires */
+html body a { color: var(--ec-rose) !important; }
+html body a:hover { color: #fecdd3 !important; }
+html body a:focus-visible, html body button:focus-visible { outline: 3px solid rgba(251, 113, 133, 0.6); outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- Ajouts : force du mot de passe, aide, majuscules ---------- */
+.ec-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 0.6rem; }
+.ec-meter i { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); transition: background 160ms; }
+.ec-meter[data-score='1'] i:nth-child(-n+1) { background: #f43f5e; }
+.ec-meter[data-score='2'] i:nth-child(-n+2) { background: var(--ec-amber); }
+.ec-meter[data-score='3'] i:nth-child(-n+3) { background: #a3e635; }
+.ec-meter[data-score='4'] i { background: var(--ec-ok); }
+.ec-hint { margin: 0.45rem 0 0; font-size: 0.78rem; color: var(--ec-muted); min-height: 1.1em; }
+.ec-hint.is-bad { color: #fb7185; }
+.ec-hint.is-ok { color: var(--ec-ok); }
+.ec-rules { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0.35rem 0 0; padding: 0; list-style: none; font-size: 0.76rem; color: var(--ec-muted); }
+.ec-rules li::before { content: '\25CB\00a0'; }
+.ec-rules li.is-ok { color: var(--ec-ok); }
+.ec-rules li.is-ok::before { content: '\2713\00a0'; }
+.ec-caps { margin: 0.45rem 0 0; font-size: 0.78rem; color: var(--ec-amber); }
+
+/* l'ancienne regle fixe Inter sur le conteneur : on reprend nos polices ici */
+html body .pf-v5-c-login, html body .pf-v5-c-login input, html body .pf-v5-c-login select, html body .pf-v5-c-login button { font-family: var(--ec-body) !important; }
+html body #kc-page-title, html body #kc-login, html body button[type='submit'], html body input[type='submit'] { font-family: var(--ec-display) !important; }

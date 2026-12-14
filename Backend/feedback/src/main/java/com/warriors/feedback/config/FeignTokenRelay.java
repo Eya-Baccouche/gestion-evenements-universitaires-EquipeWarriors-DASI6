@@ -1,0 +1,26 @@
+package com.warriors.feedback.config;
+
+import feign.RequestInterceptor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+/**
+ * Transmet le jeton Keycloak de l'utilisateur connecte aux appels OpenFeign (ex: vers evenements-service).
+ * Sans jeton (profil dev, ou appel sans utilisateur), aucun en-tete n'est ajoute : comportement inchange.
+ */
+@Configuration
+public class FeignTokenRelay {
+
+    @Bean
+    public RequestInterceptor bearerTokenRelay() {
+        return template -> {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth instanceof JwtAuthenticationToken jwt) {
+                template.header("Authorization", "Bearer " + jwt.getToken().getTokenValue());
+            }
+        };
+    }
+}
