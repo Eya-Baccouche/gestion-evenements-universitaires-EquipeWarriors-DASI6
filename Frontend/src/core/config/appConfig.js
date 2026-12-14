@@ -8,15 +8,17 @@ const protocol =
     ? 'https:'
     : 'http:';
 
+const isHttps = protocol === 'https:';
+
 export const appConfig = {
   apiUrl:
     runtime.API_URL ||
     import.meta.env.VITE_API_URL ||
-    `${protocol}//${host}:8090`,
+    (isHttps ? `${protocol}//${host}/api-gw` : `${protocol}//${host}:8090`),
   keycloakUrl:
     runtime.KEYCLOAK_URL ||
     import.meta.env.VITE_KEYCLOAK_URL ||
-    `${protocol}//${host}:9090`,
+    (isHttps ? `${protocol}//${host}/auth` : `${protocol}//${host}:9090`),
   keycloakRealm:
     runtime.KEYCLOAK_REALM || import.meta.env.VITE_KEYCLOAK_REALM || 'events',
   keycloakClientId:
