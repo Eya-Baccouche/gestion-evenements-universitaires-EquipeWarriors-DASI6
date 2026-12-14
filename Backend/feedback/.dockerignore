@@ -1,5 +1,5 @@
-target/*
-!target/feedback-*.jar
-.git
-.mvn/wrapper/maven-wrapper.jar
-HELP.md
+.idea/
+*.iml
+.git/
+*.md
+src/

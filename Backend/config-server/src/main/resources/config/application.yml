@@ -1,0 +1,11 @@
+# Configuration commune a TOUS les services qui appellent le Config Server.
+# Utilise EUREKA_HOST (eureka-server dans Docker, localhost hors Docker / IntelliJ).
+config:
+  source: config-server
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka/
+  instance:
+    prefer-ip-address: true

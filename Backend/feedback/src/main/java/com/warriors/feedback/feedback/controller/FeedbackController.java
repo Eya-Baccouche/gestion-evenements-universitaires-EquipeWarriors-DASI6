@@ -41,11 +41,17 @@ public class FeedbackController {
         if (valeur == null) {
             valeur = jwt.getSubject();
         }
-        try {
-            return Long.valueOf(String.valueOf(valeur));
-        } catch (NumberFormatException e) {
+        if (valeur == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Le jeton ne contient pas d'id numerique : ajouter le claim '" + userIdClaim + "' dans Keycloak");
+                    "Le jeton ne contient ni '" + userIdClaim + "' ni 'sub'");
+        }
+        String texte = String.valueOf(valeur).trim();
+        try {
+            return Long.valueOf(texte);
+        } catch (NumberFormatException e) {
+            // Fallback deterministe identique au frontend et a fidelite pour les nouveaux inscrits (UUID Keycloak)
+            long positive = (texte.hashCode() & 0x7fffffffL);
+            return positive == 0L ? 1L : positive;
         }
     }
 

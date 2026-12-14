@@ -4,6 +4,7 @@ target/
 .vscode/
 .env
 node_modules/
+dist/
 .venv/
 venv/
 __pycache__/

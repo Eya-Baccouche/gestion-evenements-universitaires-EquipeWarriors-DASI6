@@ -74,10 +74,15 @@ class FeedbackSecurityTest {
     }
 
     @Test
-    void jetonSansIdNumerique_400() throws Exception {
+    void jetonSansUserId_deriveIdDeterministeDepuisSub() throws Exception {
+        when(avisService.deposerAvis(eq(3L), any(Avis.class))).thenReturn(new Avis());
         mvc.perform(post("/events/3/feedback").header("Authorization", token("sans-id", null, "PARTICIPANT"))
                         .contentType(MediaType.APPLICATION_JSON).content(AVIS))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isCreated());
+        ArgumentCaptor<Avis> captor = ArgumentCaptor.forClass(Avis.class);
+        verify(avisService).deposerAvis(eq(3L), captor.capture());
+        long attendu = ("uuid-keycloak".hashCode() & 0x7fffffffL);
+        assertEquals(attendu == 0L ? 1L : attendu, captor.getValue().getParticipantId());
     }
 
     @Test
