@@ -31,11 +31,11 @@ Valider le schéma demandé par le professeur : frontend -> API Gateway -> micro
 | 1 | `user_id` non automatique : seul un administrateur peut l'ajouter à un utilisateur. Un étudiant qui s'inscrit seul n'en a pas, et Feedback refuse son avis (message clair). | Eya Baccouche + Youssef | Décider d'une source d'identifiant numérique (service qui l'attribue, ou accepter l'identifiant Keycloak texte côté microservices). |
 | 2 | Le rôle par défaut du realm importé ne contient pas `ETUDIANT`/`PARTICIPANT` (le composite n'est pas pris à l'import) : un nouvel inscrit n'a pas ces rôles. | Eya Baccouche | Déclarer le rôle `default-roles-events` avec ses composites dans `roles.realm`, ou affecter un groupe par défaut. |
 | 3 | Dockerfiles style TP (`ADD target/*.jar`) : `docker compose up --build` échoue si les jars n'existent pas. | Chaque propriétaire de service | Lancer `mvn clean install` avant, le documenter dans le README, ou passer en multistage. |
-| 4 | Feedback, Planning et Événements absents du compose racine : leurs routes ne sont pas testables de bout en bout depuis ce frontend. | Youssef (Feedback), Amal (Planning, aussi sans Dockerfile), Eya Ben Saber (Événements) | Ajouter leur bloc au compose (Feedback : image `youssefsaibi/feedback:v2.0`, profil `prod`). |
+| 4 | ~~Feedback absent du compose~~ **Ajouté** (section 7). Planning et Événements restent absents. | Amal (Planning, aussi sans Dockerfile), Eya Ben Saber (Événements) | Ajouter leur bloc au compose. |
 | 5 | ~~Pas de Config Server~~ **Ajouté** (voir section 6). Reste : Feedback l'utilise déjà dans son code mais n'est pas dans le compose ; Logistique (Python) ne l'utilise pas ; Planning et Événements non branchés. | Équipe | Brancher les services restants (dépendance `spring-cloud-starter-config` + `spring.config.import=optional:configserver:...`). |
 | 6 | Deux realms Keycloak différents (`docker/keycloak/events-realm.json` et `Backend/keycloak/realm-events.json`, clients `frontend` vs `events-app`, rôles différents). | Équipe | Garder un seul realm de référence. |
 | 7 | Mot de passe de base de Feedback par défaut (`youssef10`) dans `application.properties`, donc dans le jar de l'image Docker Hub publique. | Youssef | Retirer la valeur par défaut, passer par variable d'environnement. |
-| 8 | Connexion non testée de bout en bout pour Feedback depuis ce frontend. | Youssef | Tester après ajout au compose (limite 4). |
+| 8 | ~~Feedback non testé~~ **Testé** via la Gateway (section 7). Reste non vérifié : le +20 points Fidélité par RabbitMQ pour ce compose (Fidélité est en profil `dev`, `/loyalty/me` répond pour un participant fixe 123). | Youssef + Hana | Passer Fidélité en profil sécurisé et refaire le test. |
 
 ## 5. Reproduire le test
 
@@ -52,3 +52,10 @@ Valider le schéma demandé par le professeur : frontend -> API Gateway -> micro
 - Test : les 4 services journalisent `Located environment`, Eureka les voit tous `UP`, la Gateway répond toujours 401 sans token et 200 avec.
 - Erreur rencontrée puis corrigée : l'adresse d'Eureka servie avec un `\` devant (échappement) cassait l'enregistrement, et le Config Server ne résout pas ses propres variables d'environnement ; l'adresse du compose est donc écrite en dur dans son fichier.
 - Limite : la valeur en dur ne vaut que pour le réseau Docker. Hors Docker, le Config Server est absent et chaque service garde sa propre configuration. Les services démarrés avant le Config Server continuent sans lui : redémarrer (ou ajouter un `healthcheck` + `depends_on: condition: service_healthy`).
+
+## 7. Feedback dans le compose (ajouté ensuite)
+
+- Service `feedback` : image `youssefsaibi/feedback:v2.0` (Docker Hub), port 8084, profil `prod` (Keycloak), base `feedbackdb` dans `postgres-db`, RabbitMQ, Eureka, Config Server.
+- Test via la Gateway avec de vrais tokens : sans token 401 ; participant lit 200 ; participant crée un intervenant 403 ; organisateur crée un intervenant 201 ; organisateur dépose un avis 403 ; participant dépose un avis 201.
+- Feedback reçoit bien sa configuration du Config Server (`Located environment: name=feedback`).
+- Correction d'ordre de démarrage : `healthcheck` sur `config-server` et `depends_on: condition: service_healthy` pour les 5 services qui l'utilisent. Avant, Feedback démarrait trop tôt et continuait sans configuration.

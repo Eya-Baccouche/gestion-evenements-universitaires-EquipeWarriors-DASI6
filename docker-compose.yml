@@ -82,6 +82,11 @@ services:
     restart: unless-stopped
     ports:
       - "8888:8888"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/8888'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   # ==================== 3. MICROSERVICES PRÊTS ====================
   competition-equipe:
@@ -92,11 +97,16 @@ services:
     ports:
       - "8082:8082"
     depends_on:
-      - postgres-db
-      - rabbitmq
-      - keycloak
-      - eureka-server
-      - config-server
+      postgres-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
     environment:
       - DB_HOST=postgres-db
       - DB_PORT=5432
@@ -121,11 +131,16 @@ services:
     ports:
       - "8083:8083"
     depends_on:
-      - mysql-db
-      - rabbitmq
-      - keycloak
-      - eureka-server
-      - config-server
+      mysql-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
     environment:
       - SPRING_PROFILES_ACTIVE=dev
       - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/sponsors_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
@@ -139,6 +154,37 @@ services:
       - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
       - CONFIG_SERVER_URL=http://config-server:8888
 
+  # Feedback & Intervenants (Youssef Saibi) : image du TP publiee sur Docker Hub, profil prod = securise par Keycloak.
+  feedback:
+    image: youssefsaibi/feedback:v2.0
+    container_name: feedback
+    restart: unless-stopped
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-db:5432/feedbackdb
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres
+      - RABBITMQ_HOST=rabbitmq
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_IP_ADDRESS=feedback
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      # "iss" du token = adresse vue par le navigateur (localhost) ; les cles sont lues dans le reseau Docker.
+      - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
+
   fidelite:
     build: ./Backend/fidelite
     image: fidelite:1.0
@@ -147,11 +193,16 @@ services:
     ports:
       - "8086:8086"
     depends_on:
-      - mongo-db
-      - rabbitmq
-      - keycloak
-      - eureka-server
-      - config-server
+      mongo-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
     environment:
       - SPRING_PROFILES_ACTIVE=dev
       - MONGODB_URI=mongodb://mongo-db:27017/fidelite
@@ -199,13 +250,20 @@ services:
     ports:
       - "8090:8090"
     depends_on:
-      - eureka-server
-      - config-server
-      - keycloak
-      - competition-equipe
-      - sponsors
-      - fidelite
-      - logistique
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      competition-equipe:
+        condition: service_started
+      sponsors:
+        condition: service_started
+      fidelite:
+        condition: service_started
+      logistique:
+        condition: service_started
     environment:
       - EUREKA_HOST=eureka-server
       - EUREKA_PORT=8761
