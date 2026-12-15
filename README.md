@@ -47,10 +47,11 @@ L'écosystème technique repose sur **Spring Cloud**, **Keycloak**, **RabbitMQ**
   * Routage dynamique `lb://<service-id>` vers les 7 microservices via Eureka.
   * Sécurisation centralisée en **OAuth2 Resource Server (JWT)** adossée à Keycloak (`jwk-set-uri`) + proxy OIDC (`/realms/**`).
   * **Portail Swagger / OpenAPI unifié** (`/swagger-ui.html`) agrégeant la documentation des 7 microservices avec bouton **Authorize** (OAuth 2.0 `Client Credentials` et `Bearer JWT`) fonctionnel en local et à distance.
-* **Sécurité & IAM (Keycloak) :** Authentification OAuth 2.0 / OpenID Connect, gestion centralisée du realm **`events`** (`docker/keycloak/events-realm.json`) et sécurisation directe (*Resource Server*) au niveau des microservices.
-* **Config Server ([`Backend/config-server`](Backend/config-server)) :** Spring Cloud Config Server pour la centralisation des configurations applicatives.
+* **Sécurité & IAM (Keycloak) :** Authentification **OAuth 2.0 / OpenID Connect (PKCE `S256`)**, gestion centralisée du realm **`events`** (`docker/keycloak/events-realm.json`), thème personnalisé **`esprit-campus`** (`docker/keycloak/themes/esprit-campus/`) par héritage de `keycloak.v2`, rôles par défaut (`ETUDIANT`, `PARTICIPANT`) et sécurisation (*Resource Server*) sur la Gateway et les microservices.
+* **Config Server ([`Backend/config-server`](Backend/config-server)) :** Spring Cloud Config Server (mode `native`) centralisant la configuration commune (`/application/default`) et branché en mode `optional` sur l'API Gateway et l'ensemble des microservices Java.
 * **Message Broker (RabbitMQ) :** Bus d'événements AMQP (`TopicExchange`) assurant le découplage asynchrone inter-services.
-* **Front-end :** Application web unique développée avec **React (Vite)** consommant l'API Gateway.
+* **Front-end ([`Frontend`](Frontend)) :** Application web moderne **React (Vite + Tailwind CSS)** avec mode clair/sombre, authentification `keycloak-js`, injection automatique du jeton `Bearer` vers l'API Gateway et persistance des routes.
+* **Initialisation automatique des données :** Chaque microservice dispose d'un mécanisme idempotent de chargement initial (`DataSeeder` / `data.sql` / `DataInitializer`) afin que toute instance locale ou cloud soit immédiatement prête pour la démonstration sans doublon.
 
 ---
 
@@ -62,30 +63,56 @@ Les échanges entre microservices combinent deux modes complémentaires :
 * **Communications Asynchrones (RabbitMQ — Topic Exchanges) :** propagation événementielle sans couplage :
   * `hackathon.cree` (*Événements* → *Compétitions & Équipes*)
   * `competition.gagnee` (*Compétitions & Équipes* → *Fidélité & Récompenses*)
+  * `avis.envoye` (*Feedback & Intervenants* → *Fidélité & Récompenses*)
   * `convention.validee` (*Sponsors* → *Logistique & Équipements*)
   * `materiel.restitue` (*Logistique & Équipements* → *Événements* & *Sponsors*)
   * `evenement.cree` / `evenement.annule` (*Événements* → *Planning*, *Logistique*)
 
 ---
 
-## 5. Conteneurisation & Orchestration (Docker / Docker Compose)
+## 5. Conteneurisation & Déploiement Cloud (Docker Hub + Microsoft Azure)
 
-L'ensemble de la plateforme est orchestré par [`docker-compose.yml`](docker-compose.yml) selon le principe **1 conteneur = 1 service** :
+L'ensemble de la plateforme est orchestré selon le principe **1 conteneur = 1 service** :
 
-* **Images officielles Docker Hub (Bases & Infra) :** PostgreSQL (initialisation automatique des bases isolées via `docker/postgres/init-databases.sql`), MySQL (`docker/mysql/init-databases.sql`), MongoDB, RabbitMQ Management et Keycloak (import automatique de `docker/keycloak/events-realm.json` et volume persistant).
-* **Microservices applicatifs :** chaque microservice Spring Boot dispose d'un `Dockerfile` standard basé sur `eclipse-temurin:17` empaquetant son archive `.jar` (`0.0.1-SNAPSHOT`) ; le microservice *Logistique* utilise une image légère `python:3.11-slim`.
+* **Orchestration locale ([`docker-compose.yml`](docker-compose.yml)) :** déploie les 3 SGBD (PostgreSQL avec `docker/postgres/init-databases.sql`, MySQL avec `docker/mysql/init-databases.sql`, MongoDB), Adminer (visualisation web des bases isolées), RabbitMQ Management, Keycloak (import automatique de `docker/keycloak/events-realm.json` et montage du thème `esprit-campus`), Eureka, Config Server, les 7 microservices, l'API Gateway et le Front-end React/Nginx.
+* **Déploiement Cloud sur Microsoft Azure ([`docker-compose.cloud.yml`](docker-compose.cloud.yml)) :**
+  * **Infrastructure :** Machine Virtuelle Linux Ubuntu (**Azure VM IaaS**, région *Austria East*) exécutant l'ensemble des 17 conteneurs sur un réseau privé Docker unifié.
+  * **Registre Docker Hub :** toutes les images applicatives (infrastructure, 7 microservices et front-end) sont publiées sous `baccoucheeya/warriors-*`.
+  * **Sécurisation HTTPS (Caddy + Let's Encrypt) :** un reverse-proxy [`Caddy`](docker/caddy/Caddyfile) gère automatiquement le certificat TLS **HTTPS** et expose de manière unifiée le Front-end (`/`), Keycloak (`/auth`), le portail Swagger (`/swagger-ui.html`), le Config Server (`/config/application/default`) et l'API Gateway (`/api-gw`).
+  * **URL publique sécurisée :** [https://esprit-events-warriors.austriaeast.cloudapp.azure.com](https://esprit-events-warriors.austriaeast.cloudapp.azure.com).
 
-### Démarrage rapide avec Docker Compose
-1. Générer les archives `.jar` des microservices Java via Maven (`clean` puis `install`, tests ignorés si les bases ne sont pas démarrées).
-2. Lancer la stack complète depuis la racine du dépôt :
-   ```powershell
-   docker compose up -d --build
-   ```
-3. Vérifier l'enregistrement des services sur le tableau de bord **Eureka**, puis tester l'ensemble des APIs via le **portail Swagger unifié** de l'API Gateway (`/swagger-ui.html`).
+> **Remarque :** Pour économiser le crédit Azure, la VM est arrêtée en dehors des tests. Merci d'envoyer un mail à [Eya.Baccouche@esprit.tn](mailto:Eya.Baccouche@esprit.tn) pour la démarrer avant d'ouvrir le lien.
 
 ---
 
-## 6. Structure du Dépôt
+## 6. Guide de Test & Validation
+
+### A. Tester directement sur l'environnement Cloud (Azure HTTPS)
+1. Ouvrir [https://esprit-events-warriors.austriaeast.cloudapp.azure.com](https://esprit-events-warriors.austriaeast.cloudapp.azure.com).
+2. **Authentification Keycloak :** cliquer sur **Créer un compte** ou **Se connecter** → redirection vers le portail Keycloak personnalisé (`esprit-campus`) → retour automatique dans l'application avec le profil et les rôles associés.
+3. **Vérification de la sécurité Gateway :** un appel direct sans jeton sur `/api-gw/events` renvoie `401 Unauthorized` ; une fois connecté, le front injecte automatiquement `Authorization: Bearer <token>`.
+4. **Parcours fonctionnels et inter-services (données pré-initialisées) :**
+   * **Synchrone (*Événements ↔ Planning*) :** créer un événement de type `HACKATHON` en sélectionnant une salle du Planning puis cliquer sur **Publier** (contrôle de disponibilité en temps réel).
+   * **Asynchrone (*Événements → Compétitions → Fidélité*) :** vérifier l'apparition automatique du Hackathon dans *Compétitions & Équipes*, évaluer un projet soumis et clôturer le podium.
+   * **Asynchrone (*Sponsors → Logistique*) :** accepter une convention partenaire en attente dans *Partenaires & Sponsors* et constater l'attribution automatique d'un stand dans *Logistique & Stands*.
+   * **Asynchrone (*Feedback → Fidélité*) :** déposer un avis dans *Intervenants & Avis* et vérifier le crédit automatique de points (et le blocage anti-doublon `409`).
+
+### B. Tester en local avec Docker Compose
+1. Compiler les archives `.jar` des microservices Java via Maven (`clean package -DskipTests`).
+2. Lancer l'ensemble de la stack depuis la racine du dépôt :
+   ```powershell
+   docker compose up -d --build
+   ```
+3. Vérifier l'état de la plateforme :
+   * **Eureka :** vérifier que l'API Gateway et les 7 microservices apparaissent `UP`.
+   * **Config Server :** consulter `/application/default` et les logs de démarrage (`Located environment`).
+   * **Swagger unifié :** ouvrir `/swagger-ui.html` sur l'API Gateway pour tester l'ensemble des 7 APIs.
+   * **Bases isolées :** consulter les bases PostgreSQL séparées via l'interface web **Adminer**.
+   * **Application Front-end :** se connecter via Keycloak et parcourir l'ensemble des modules.
+
+---
+
+## 7. Structure du Dépôt
 
 ```text
 gestion-evenements-universitaires/
@@ -101,19 +128,22 @@ gestion-evenements-universitaires/
 │   ├── planning/             # Microservice Planning des Salles (Spring Boot / PostgreSQL)
 │   └── logistique/           # Microservice Logistique & Équipements (Python FastAPI / PostgreSQL)
 ├── docker/
-│   ├── keycloak/             # Structure du realm OIDC (events-realm.json)
+│   ├── caddy/                # Reverse-proxy HTTPS automatique (Let's Encrypt) pour le Cloud
+│   ├── keycloak/             # Realm OIDC (events-realm.json) et thème personnalisé esprit-campus
 │   ├── mysql/                # Script d'initialisation des bases MySQL
 │   └── postgres/             # Script d'initialisation des bases PostgreSQL
 ├── Documentation/
-│   └── Diagrams/             # Diagrammes UML et architecture globale
-├── Frontend/                 # Application front-end React (Vite)
-├── docker-compose.yml        # Orchestration multi-conteneurs de la plateforme
+│   ├── Diagrams/             # Diagrammes UML et architecture globale
+│   └── Presentation/         # Supports de présentation et dossier technique
+├── Frontend/                 # Application front-end React (Vite + Tailwind CSS + Keycloak)
+├── docker-compose.yml        # Orchestration locale complète
+├── docker-compose.cloud.yml  # Orchestration Cloud (Microsoft Azure + Docker Hub + HTTPS)
 └── README.md                 # Documentation globale du projet
 ```
 
 ---
 
-## 7. Diagrammes du Projet
+## 8. Diagrammes du Projet
 
 Tous les diagrammes de conception et d'architecture sont disponibles dans [`Documentation/Diagrams/`](Documentation/Diagrams) :
 
@@ -125,7 +155,7 @@ Tous les diagrammes de conception et d'architecture sont disponibles dans [`Docu
 
 ---
 
-## 8. Organisation Git de l'Équipe
+## 9. Organisation Git de l'Équipe
 
 * Chaque membre développe son microservice sur sa propre branche dédiée avant fusion par Pull Request vers `main`.
 * La documentation spécifique à chaque service (endpoints, entités, sécurité, lancement local et Docker) est maintenue dans `Backend/<nom-du-service>/README.md`.

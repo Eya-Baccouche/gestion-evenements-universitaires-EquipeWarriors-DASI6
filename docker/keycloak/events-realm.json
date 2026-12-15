@@ -3,7 +3,7 @@
   "enabled": true,
   "displayName": "ESPRIT Campus",
   "loginTheme": "esprit-campus",
-  "sslRequired": "external",
+  "sslRequired": "none",
   "registrationAllowed": true,
   "internationalizationEnabled": true,
   "supportedLocales": ["fr", "en"],
@@ -19,6 +19,14 @@
   },
   "roles": {
     "realm": [
+      {
+        "name": "default-roles-events",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "composites": {
+          "realm": ["ETUDIANT", "PARTICIPANT"]
+        }
+      },
       { "name": "ORGANISATEUR", "description": "Organisateur d'événements et compétitions" },
       { "name": "ETUDIANT", "description": "Étudiant participant" },
       { "name": "JURY", "description": "Membre du jury d'évaluation" },

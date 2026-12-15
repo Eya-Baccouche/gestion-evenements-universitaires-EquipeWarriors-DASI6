@@ -7,7 +7,6 @@ services:
     ports:
       - "5434:5432"
     environment:
-      - POSTGRES_DB=competitions_db
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
     volumes:
@@ -22,7 +21,6 @@ services:
       - "3307:3306"
     environment:
       - MYSQL_ALLOW_EMPTY_PASSWORD=yes
-      - MYSQL_DATABASE=sponsors_db
     volumes:
       - mysql_data:/var/lib/mysql
       - ./docker/mysql/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
@@ -35,6 +33,19 @@ services:
       - "27018:27017"
     volumes:
       - mongo_data:/data/db
+
+  adminer:
+    image: adminer:latest
+    container_name: adminer
+    restart: unless-stopped
+    ports:
+      - "8088:8080"
+    depends_on:
+      - postgres-db
+      - mysql-db
+    environment:
+      - ADMINER_DEFAULT_SERVER=postgres-db
+      - ADMINER_DESIGN=nette
 
   # ==================== 2. INFRASTRUCTURE (RabbitMQ, Keycloak, Eureka) ====================
   rabbitmq:
@@ -88,7 +99,36 @@ services:
       timeout: 3s
       retries: 30
 
-  # ==================== 3. MICROSERVICES PRÊTS ====================
+  # ==================== 3. MICROSERVICES ====================
+  evenements:
+    build: ./Backend/evenements/evenements
+    image: evenements:latest
+    container_name: evenements
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    depends_on:
+      mysql-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/evenements_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      - DB_USER=root
+      - DB_PASSWORD=
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
+      - EUREKA_INSTANCE_IP_ADDRESS=evenements
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASS=guest
+      - CONFIG_SERVER_URL=http://config-server:8888
+
   competition-equipe:
     build: ./Backend/competitionEquipe
     image: competition-equipe:latest
@@ -154,9 +194,10 @@ services:
       - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
       - CONFIG_SERVER_URL=http://config-server:8888
 
-  # Feedback & Intervenants (Youssef Saibi) : image du TP publiee sur Docker Hub, profil prod = securise par Keycloak.
+  # Feedback & Intervenants (profil prod = securise par Keycloak)
   feedback:
-    image: youssefsaibi/feedback:v2.0
+    build: ./Backend/feedback
+    image: feedback:latest
     container_name: feedback
     restart: unless-stopped
     ports:
@@ -179,9 +220,46 @@ services:
       - SPRING_DATASOURCE_PASSWORD=postgres
       - RABBITMQ_HOST=rabbitmq
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
       - EUREKA_INSTANCE_IP_ADDRESS=feedback
-      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
-      # "iss" du token = adresse vue par le navigateur (localhost) ; les cles sont lues dans le reseau Docker.
+      - CONFIG_SERVER_URL=http://config-server:8888
+      - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
+
+  planning:
+    build: ./Backend/planning
+    image: planning:latest
+    container_name: planning
+    restart: unless-stopped
+    ports:
+      - "8085:8085"
+    depends_on:
+      postgres-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+    environment:
+      - SERVER_PORT=8085
+      - DB_HOST=postgres-db
+      - DB_PORT=5432
+      - DB_NAME=planning_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
+      - EUREKA_INSTANCE_IP_ADDRESS=planning
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASS=guest
+      - CONFIG_SERVER_URL=http://config-server:8888
       - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
 
@@ -256,9 +334,15 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_started
+      evenements:
+        condition: service_started
       competition-equipe:
         condition: service_started
       sponsors:
+        condition: service_started
+      feedback:
+        condition: service_started
+      planning:
         condition: service_started
       fidelite:
         condition: service_started
@@ -284,12 +368,6 @@ services:
     depends_on:
       - api-gateway
       - keycloak
-
-  # ==================== 5. MICROSERVICES À AJOUTER PAR L'ÉQUIPE ====================
-  # Quand chaque collègue aura poussé son Dockerfile, il suffira d'ajouter son bloc ici :
-  # - evenements (MySQL -> mysql-db:3306/evenements_db, port 8081)
-  # - feedback   (PostgreSQL -> postgres-db:5432/feedbackdb, port 8084)
-  # - planning   (PostgreSQL -> postgres-db:5432/planning_db, port 8085)
 
 volumes:
   postgres_data:
