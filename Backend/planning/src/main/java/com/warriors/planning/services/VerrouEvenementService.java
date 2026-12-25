@@ -58,7 +58,7 @@ public class VerrouEvenementService {
             ReservationCreateDTO dto = new ReservationCreateDTO(m.salleId(), null, titre,
                     "Verrou automatique (événement " + m.evenementId() + ")", jour, debut, fin,
                     personnes, m.evenementId());
-            ReservationDTO creee = reservationService.create(dto, DEMANDEUR, RoleDemandeur.ADMIN);
+            ReservationDTO creee = reservationService.createInterne(dto, DEMANDEUR, RoleDemandeur.ADMIN);
             reservationService.valider(creee.id());
             log.info("Salle {} verrouillée le {} de {} à {} pour l'événement {}", m.salleId(), jour, debut, fin,
                     m.evenementId());

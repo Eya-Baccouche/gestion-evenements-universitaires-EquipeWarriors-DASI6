@@ -7,10 +7,15 @@ import com.warriors.planning.entities.*;
 import com.warriors.planning.exceptions.BusinessException;
 import com.warriors.planning.exceptions.ForbiddenException;
 import com.warriors.planning.exceptions.ResourceNotFoundException;
+import com.warriors.planning.exceptions.ServiceIndisponibleException;
+import com.warriors.planning.feign.EvenementClient;
+import com.warriors.planning.messaging.ReservationPublisher;
 import com.warriors.planning.repositories.ReservationSalleRepository;
 import com.warriors.planning.repositories.SalleRepository;
 import com.warriors.planning.repositories.TableSalleRepository;
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +29,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class ReservationService {
 
     public static final List<StatutReservation> ACTIFS =
@@ -34,6 +40,8 @@ public class ReservationService {
     private final ReservationSalleRepository reservationRepository;
     private final SalleRepository salleRepository;
     private final TableSalleRepository tableRepository;
+    private final EvenementClient evenementClient;
+    private final ReservationPublisher publisher;
 
     // ------------------------------------------------------------------ lecture
 
@@ -73,6 +81,36 @@ public class ReservationService {
 
     /** R-O1 : creer une demande (EN_ATTENTE par defaut) apres controle des regles R-S1 a R-S5. */
     public ReservationDTO create(ReservationCreateDTO dto, String demandePar, RoleDemandeur role) {
+
+        // Vérification OpenFeign : si un evenementId est fourni, vérifier qu'il existe
+        if (dto.evenementId() != null) {
+            try {
+                var evenement = evenementClient.getEvenement(dto.evenementId());
+                if (evenement == null) {
+                    log.warn("[Feign] Microservice Événements indisponible → réservation créée sans vérification (evenementId={})",
+                            dto.evenementId());
+                } else {
+                    log.info("[Feign] Événement {} trouvé : '{}' (statut={})",
+                            evenement.id(), evenement.titre(), evenement.statut());
+                }
+            } catch (Exception e) {
+                throw new BusinessException("L'événement #" + dto.evenementId()
+                        + " est introuvable dans le microservice Événements");
+            }
+        }
+
+        return creerReservation(dto, demandePar, role);
+    }
+
+    /**
+     * Création interne depuis RabbitMQ (VerrouEvenementService, ModificationEvenementService).
+     * Pas de vérification Feign — l'événement vient directement du microservice Événements.
+     */
+    public ReservationDTO createInterne(ReservationCreateDTO dto, String demandePar, RoleDemandeur role) {
+        return creerReservation(dto, demandePar, role);
+    }
+
+    private ReservationDTO creerReservation(ReservationCreateDTO dto, String demandePar, RoleDemandeur role) {
         ReservationSalle r = new ReservationSalle();
         r.setStatut(StatutReservation.EN_ATTENTE);
         r.setDemandePar(demandePar);
@@ -122,7 +160,10 @@ public class ReservationService {
         }
         r.setStatut(StatutReservation.CONFIRMEE);
         r.setMotifRefus(null);
-        return Mapper.toDTO(reservationRepository.save(r));
+        ReservationSalle sauvegardee = reservationRepository.save(r);
+        // Notifier le microservice Événements si la réservation est liée à un événement
+        publisher.publierConfirmation(sauvegardee);
+        return Mapper.toDTO(sauvegardee);
     }
 
     /** R-A3 : refuser (EN_ATTENTE -> REFUSEE), le motif est obligatoire. */
@@ -137,7 +178,10 @@ public class ReservationService {
         }
         r.setStatut(StatutReservation.REFUSEE);
         r.setMotifRefus(motifRefus.trim());
-        return Mapper.toDTO(reservationRepository.save(r));
+        ReservationSalle sauvegardee = reservationRepository.save(r);
+        // Notifier le microservice Événements si la réservation est liée à un événement
+        publisher.publierRefus(sauvegardee, motifRefus.trim());
+        return Mapper.toDTO(sauvegardee);
     }
 
     // ------------------------------------------------------------------ interne

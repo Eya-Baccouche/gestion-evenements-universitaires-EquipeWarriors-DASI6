@@ -1,4 +1,20 @@
-package com.esprit.gateway;   // meme package que ApiGatewayApplication
+PS C:\Users\HP\Desktop\plannig salles> cd "c:\Users\HP\Desktop\plannig salles\planning-front"
+>> npm start
+>> 
+
+> planning-front@0.0.0 start
+> ng serve
+
+Node packages may not be installed. Try installing with 'npm install'.
+Error: Could not find the '@angular-devkit/build-angular:dev-server' builder's node package.
+PS C:\Users\HP\Desktop\plannig salles\planning-front> npm start
+
+> planning-front@0.0.0 start
+> ng serve
+
+Node packages may not be installed. Try installing with 'npm install'.
+Error: Could not find the '@angular-devkit/build-angular:dev-server' builder's node package.
+PS C:\Users\HP\Desktop\plannig salles\planning-front> package com.esprit.gateway;   // meme package que ApiGatewayApplication
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

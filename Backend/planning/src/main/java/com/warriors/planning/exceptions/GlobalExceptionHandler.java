@@ -43,6 +43,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.FORBIDDEN, e.getMessage(), null);
     }
 
+    @ExceptionHandler(ServiceIndisponibleException.class)
+    public ResponseEntity<ApiError> serviceIndisponible(ServiceIndisponibleException e) {
+        log.warn("Service distant indisponible : {}", e.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), null);
+    }
+
     /** Controle de saisie (@Valid) : un message par champ. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> validation(MethodArgumentNotValidException e) {
