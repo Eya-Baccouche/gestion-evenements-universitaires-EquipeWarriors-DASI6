@@ -6,8 +6,10 @@ import com.esprit.competitions.entity.Projet;
 import com.esprit.competitions.repository.EquipeRepository;
 import com.esprit.competitions.repository.ProjetRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 
@@ -20,16 +22,16 @@ public class ProjetService {
 
     public Projet getProjetByEquipe(Long equipeId) {
         return projetRepository.findByEquipeId(equipeId)
-                .orElseThrow(() -> new RuntimeException("Aucun projet soumis pour cette équipe"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aucun projet soumis pour cette équipe"));
     }
 
     @Transactional
     public Projet soumettreProjet(ProjetDTO dto) {
         Equipe equipe = equipeRepository.findById(dto.getEquipeId())
-                .orElseThrow(() -> new RuntimeException("Équipe introuvable"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Équipe introuvable"));
 
         if (projetRepository.existsByEquipeId(dto.getEquipeId())) {
-            throw new RuntimeException("Un projet a déjà été soumis pour cette équipe");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Un projet a déjà été soumis pour cette équipe");
         }
 
         Projet projet = Projet.builder()
