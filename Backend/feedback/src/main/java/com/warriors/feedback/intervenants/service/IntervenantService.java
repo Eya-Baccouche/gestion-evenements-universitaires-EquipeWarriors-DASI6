@@ -40,6 +40,8 @@ public class IntervenantService {
             evenementsClient.getEvenement(affectation.getEvenementId());
         } catch (FeignException.NotFound e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Evenement introuvable");
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Service Evenements indisponible, reessayez");

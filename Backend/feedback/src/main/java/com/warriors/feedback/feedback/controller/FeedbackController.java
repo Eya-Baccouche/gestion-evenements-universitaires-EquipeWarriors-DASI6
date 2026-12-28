@@ -1,5 +1,9 @@
 package com.warriors.feedback.feedback.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.warriors.feedback.feedback.model.Avis;
 import com.warriors.feedback.feedback.service.AvisService;
 import jakarta.validation.Valid;
@@ -13,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+@Tag(name = "Avis")
 @RestController
 @RequestMapping("/events/{id}/feedback")
 public class FeedbackController {
@@ -26,6 +31,14 @@ public class FeedbackController {
         this.userIdClaim = userIdClaim;
     }
 
+    @Operation(summary = "Deposer un avis sur un evenement")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Avis cree"),
+        @ApiResponse(responseCode = "400", description = "Donnees invalides (note, jeton sans id numerique)"),
+        @ApiResponse(responseCode = "409", description = "Avis deja depose par ce participant"),
+        @ApiResponse(responseCode = "401", description = "Jeton absent ou invalide"),
+        @ApiResponse(responseCode = "403", description = "Role insuffisant")
+    })
     @PostMapping
     public ResponseEntity<Avis> deposerAvis(@PathVariable("id") Long evenementId, @Valid @RequestBody Avis avis,
                                             @AuthenticationPrincipal Jwt jwt) {
@@ -49,16 +62,36 @@ public class FeedbackController {
         }
     }
 
+    @Operation(summary = "Lister les avis d'un evenement")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Liste des avis"),
+        @ApiResponse(responseCode = "401", description = "Jeton absent ou invalide")
+    })
     @GetMapping
     public List<Avis> getAvis(@PathVariable("id") Long evenementId) {
         return avisService.getAvisForEvenement(evenementId);
     }
 
+    @Operation(summary = "Modifier un avis")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Avis modifie"),
+        @ApiResponse(responseCode = "400", description = "Donnees invalides"),
+        @ApiResponse(responseCode = "404", description = "Avis introuvable"),
+        @ApiResponse(responseCode = "401", description = "Jeton absent ou invalide"),
+        @ApiResponse(responseCode = "403", description = "Role insuffisant")
+    })
     @PutMapping("/{avisId}")
     public Avis updateAvis(@PathVariable("avisId") Long avisId, @Valid @RequestBody Avis avis) {
         return avisService.updateAvis(avisId, avis);
     }
 
+    @Operation(summary = "Supprimer un avis")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Avis supprime"),
+        @ApiResponse(responseCode = "404", description = "Avis introuvable"),
+        @ApiResponse(responseCode = "401", description = "Jeton absent ou invalide"),
+        @ApiResponse(responseCode = "403", description = "Role insuffisant")
+    })
     @DeleteMapping("/{avisId}")
     public ResponseEntity<Void> deleteAvis(@PathVariable("avisId") Long avisId) {
         avisService.deleteAvis(avisId);
