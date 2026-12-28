@@ -156,7 +156,7 @@ services:
 
   # Feedback & Intervenants (Youssef Saibi) : image du TP publiee sur Docker Hub, profil prod = securise par Keycloak.
   feedback:
-    image: youssefsaibi/feedback:v2.0
+    image: youssefsaibi/feedback:v2.1
     container_name: feedback
     restart: unless-stopped
     ports:
@@ -291,8 +291,39 @@ services:
   # - feedback   (PostgreSQL -> postgres-db:5432/feedbackdb, port 8084)
   # - planning   (PostgreSQL -> postgres-db:5432/planning_db, port 8085)
 
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: prometheus
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./docker/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - api-gateway
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: grafana
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin        # test uniquement, comme Keycloak
+      GF_AUTH_ANONYMOUS_ENABLED: "true"        # lecture du tableau de bord sans connexion
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/campus-services.json
+    volumes:
+      - ./docker/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
 volumes:
   postgres_data:
   mysql_data:
   mongo_data:
   keycloak_data:
+  prometheus_data:
+  grafana_data:
