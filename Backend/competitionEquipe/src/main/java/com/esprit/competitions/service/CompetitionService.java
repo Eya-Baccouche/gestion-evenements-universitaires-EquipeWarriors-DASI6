@@ -11,8 +11,10 @@ import com.esprit.competitions.repository.CompetitionRepository;
 import com.esprit.competitions.repository.EquipeRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -34,7 +36,7 @@ public class CompetitionService {
 
     public Competition getCompetitionById(Long id) {
         return competitionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Compétition non trouvée avec l'ID : " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compétition non trouvée avec l'ID : " + id));
     }
 
     @Transactional

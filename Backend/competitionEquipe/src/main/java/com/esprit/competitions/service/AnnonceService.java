@@ -8,8 +8,10 @@ import com.esprit.competitions.repository.AnnonceRepository;
 import com.esprit.competitions.repository.CompetitionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -29,7 +31,7 @@ public class AnnonceService {
     @Transactional
     public Annonce publierAnnonce(Long competitionId, AnnonceDTO dto) {
         Competition competition = competitionRepository.findById(competitionId)
-                .orElseThrow(() -> new RuntimeException("Compétition introuvable avec l'ID : " + competitionId));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compétition introuvable avec l'ID : " + competitionId));
 
         Annonce annonce = Annonce.builder()
                 .titre(dto.getTitre())

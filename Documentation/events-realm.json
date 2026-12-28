@@ -1,0 +1,146 @@
+{
+  "realm": "events",
+  "enabled": true,
+  "displayName": "ESPRIT Campus",
+  "loginTheme": "esprit-campus",
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr", "en"],
+  "defaultLocale": "fr",
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "defaultRole": {
+    "name": "default-roles-events",
+    "composites": {
+      "realm": ["ETUDIANT", "PARTICIPANT"]
+    }
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "default-roles-events",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "composites": {
+          "realm": ["ETUDIANT", "PARTICIPANT"]
+        }
+      },
+      { "name": "ORGANISATEUR", "description": "Organisateur d'événements et compétitions" },
+      { "name": "ETUDIANT", "description": "Étudiant participant" },
+      { "name": "JURY", "description": "Membre du jury d'évaluation" },
+      { "name": "SPONSOR", "description": "Partenaire / Sponsor" },
+      { "name": "ADMIN", "description": "Administrateur (role attendu par les microservices)" },
+      { "name": "PARTICIPANT", "description": "Participant (role attendu par les microservices Feedback et Fidelite)" }
+    ]
+  },
+  "users": [
+    {
+      "username": "admin-warriors",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Warriors",
+      "email": "admin.warriors@esprit.tn",
+      "attributes": { "user_id": ["1"] },
+      "credentials": [
+        { "type": "password", "value": "admin123", "temporary": false }
+      ],
+      "realmRoles": ["ADMIN", "ORGANISATEUR", "JURY", "SPONSOR", "ETUDIANT", "PARTICIPANT"]
+    },
+    {
+      "username": "organisateur",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Eya",
+      "lastName": "Organisatrice",
+      "email": "organisateur@esprit.tn",
+      "attributes": { "user_id": ["2"] },
+      "credentials": [
+        { "type": "password", "value": "orga123", "temporary": false }
+      ],
+      "realmRoles": ["ORGANISATEUR"]
+    },
+    {
+      "username": "etudiant",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Amine",
+      "lastName": "Etudiant",
+      "email": "etudiant@esprit.tn",
+      "attributes": { "user_id": ["3"] },
+      "credentials": [
+        { "type": "password", "value": "etudiant123", "temporary": false }
+      ],
+      "realmRoles": ["ETUDIANT", "PARTICIPANT"]
+    },
+    {
+      "username": "jury",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sami",
+      "lastName": "Jury",
+      "email": "jury@esprit.tn",
+      "attributes": { "user_id": ["4"] },
+      "credentials": [
+        { "type": "password", "value": "jury123", "temporary": false }
+      ],
+      "realmRoles": ["JURY"]
+    },
+    {
+      "username": "sponsor",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ines",
+      "lastName": "Sponsor",
+      "email": "sponsor@esprit.tn",
+      "attributes": { "user_id": ["5"] },
+      "credentials": [
+        { "type": "password", "value": "sponsor123", "temporary": false }
+      ],
+      "realmRoles": ["SPONSOR"]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "api-gateway",
+      "name": "API Gateway Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["*"],
+      "webOrigins": ["*"]
+    },
+    {
+      "clientId": "frontend",
+      "name": "Frontend React Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["*"],
+      "webOrigins": ["*"],
+      "protocolMappers": [
+        {
+          "name": "user_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "user_id",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "user_id",
+            "jsonType.label": "long"
+          }
+        }
+      ]
+    }
+  ]
+}

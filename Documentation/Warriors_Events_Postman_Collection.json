@@ -1,0 +1,347 @@
+{
+  "info": {
+    "name": "Warriors — Gestion Événements Universitaires (Validation 2)",
+    "description": "Collection Postman pour tester tous les microservices via l'API Gateway (authentification Keycloak, 401/403, OpenFeign + gestion 503, RabbitMQ, CRUD).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway_url", "value": "http://localhost:8090" },
+    { "key": "keycloak_url", "value": "http://localhost:9090" },
+    { "key": "token_organisateur", "value": "" },
+    { "key": "token_etudiant", "value": "" },
+    { "key": "token_jury", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Authentification Keycloak (Tokens JWT)",
+      "item": [
+        {
+          "name": "Obtenir JWT — Organisateur (ORGANISATEUR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token obtenu (200)', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('token_organisateur', json.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "frontend" },
+                { "key": "grant_type", "value": "password" },
+                { "key": "username", "value": "organisateur" },
+                { "key": "password", "value": "orga123" }
+              ]
+            },
+            "url": "{{keycloak_url}}/realms/events/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Obtenir JWT — Étudiant (ETUDIANT / PARTICIPANT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token obtenu (200)', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('token_etudiant', json.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "frontend" },
+                { "key": "grant_type", "value": "password" },
+                { "key": "username", "value": "etudiant" },
+                { "key": "password", "value": "etudiant123" }
+              ]
+            },
+            "url": "{{keycloak_url}}/realms/events/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Obtenir JWT — Jury (JURY)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token obtenu (200)', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('token_jury', json.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "frontend" },
+                { "key": "grant_type", "value": "password" },
+                { "key": "username", "value": "jury" },
+                { "key": "password", "value": "jury123" }
+              ]
+            },
+            "url": "{{keycloak_url}}/realms/events/protocol/openid-connect/token"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Sécurité — Démonstration 401 & 403",
+      "item": [
+        {
+          "name": "Appel SANS jeton -> 401 Unauthorized",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Rejeté 401 sans jeton', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions"
+          }
+        },
+        {
+          "name": "Étudiant tente de créer une compétition -> 403 Forbidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé 403 mauvais rôle', () => pm.response.to.have.status(403));",
+                  "pm.test('Format ProblemDetail', () => pm.expect(pm.response.json().status).to.eql(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_etudiant}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titre\": \"Test Interdit\",\n  \"description\": \"Tentative avec rôle ETUDIANT\",\n  \"dateDebut\": \"2026-12-20T09:00:00\",\n  \"dateFin\": \"2026-12-21T18:00:00\",\n  \"tailleEquipeMin\": 2,\n  \"tailleEquipeMax\": 5,\n  \"nbEquipesMax\": 10,\n  \"evenementId\": 1\n}"
+            },
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions"
+          }
+        },
+        {
+          "name": "Étudiant tente d'évaluer un projet -> 403 Forbidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Refusé 403 (réservé JURY/ORGANISATEUR)', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_etudiant}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"projetId\": 1,\n  \"juryId\": 3,\n  \"noteInnovation\": 18,\n  \"noteTechnique\": 17,\n  \"notePitch\": 16,\n  \"feedback\": \"Test non autorisé\"\n}"
+            },
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions/evaluations"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Compétitions & Équipes (OpenFeign, ProblemDetail & RabbitMQ)",
+      "item": [
+        {
+          "name": "Lister toutes les compétitions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions"
+          }
+        },
+        {
+          "name": "Compétition inexistante -> 404 ProblemDetail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('ProblemDetail RFC 7807', () => pm.expect(pm.response.json().title).to.exist);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions/9999"
+          }
+        },
+        {
+          "name": "OpenFeign -> Lister événements via evenements-service (503 si arrêté)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions/evenements",
+            "description": "Appelle evenements-service par son nom Eureka via OpenFeign. Si le conteneur 'evenements' est arrêté (docker stop evenements), renvoie 503 Service Unavailable au format ProblemDetail."
+          }
+        },
+        {
+          "name": "Créer une compétition (Organisateur -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_organisateur}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titre\": \"ESPRIT Cloud Challenge 2026\",\n  \"description\": \"Compétition Spring Cloud & Docker\",\n  \"dateDebut\": \"2026-12-22T09:00:00\",\n  \"dateFin\": \"2026-12-23T18:00:00\",\n  \"tailleEquipeMin\": 2,\n  \"tailleEquipeMax\": 5,\n  \"nbEquipesMax\": 15,\n  \"coefInnovation\": 0.35,\n  \"coefTechnique\": 0.40,\n  \"coefPitch\": 0.25,\n  \"evenementId\": 1\n}"
+            },
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions"
+          }
+        },
+        {
+          "name": "Lister les équipes de la compétition #1",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions/1/equipes"
+          }
+        },
+        {
+          "name": "Évaluer un projet (Jury -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_jury}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"projetId\": 1,\n  \"juryId\": 4,\n  \"noteInnovation\": 17.5,\n  \"noteTechnique\": 18.0,\n  \"notePitch\": 16.5,\n  \"feedback\": \"Très bonne architecture microservices et démo fluide.\"\n}"
+            },
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions/evaluations"
+          }
+        },
+        {
+          "name": "Clôturer compétition #1 & publier podium (RabbitMQ -> Fidélité)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_organisateur}}" }],
+            "url": "{{gateway_url}}/Competitions&Equipes/api/competitions/1/cloturer"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Tous les autres Microservices (via API Gateway)",
+      "item": [
+        {
+          "name": "Événements — Lister les événements",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/events"
+          }
+        },
+        {
+          "name": "Planning — Lister les salles",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/api/planning/salles"
+          }
+        },
+        {
+          "name": "Sponsors — Lister les sponsors",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/api/sponsors"
+          }
+        },
+        {
+          "name": "Feedback — Lister les intervenants",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/speakers"
+          }
+        },
+        {
+          "name": "Feedback -> RabbitMQ -> Fidélité (Déposer un avis)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_etudiant}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Super organisation de l'événement !\"\n}"
+            },
+            "url": "{{gateway_url}}/events/1/feedback"
+          }
+        },
+        {
+          "name": "Fidélité — Consulter mon solde de points",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/loyalty/me"
+          }
+        },
+        {
+          "name": "Logistique (Python FastAPI) — Lister les équipements",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/api/logistique/equipements"
+          }
+        },
+        {
+          "name": "Logistique (Python FastAPI) — Lister les stands",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_etudiant}}" }],
+            "url": "{{gateway_url}}/api/logistique/stands"
+          }
+        }
+      ]
+    }
+  ]
+}
