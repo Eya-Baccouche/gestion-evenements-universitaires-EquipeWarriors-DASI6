@@ -13,7 +13,7 @@
     
     <groupId>com.esprit</groupId>
     <artifactId>api-gateway</artifactId>
-    <version>1.0.0</version>
+    <version>0.0.1-SNAPSHOT</version>
     <name>api-gateway</name>
     <description>Point d'entrée unique et passerelle d'API (Spring Cloud Gateway)</description>
     
@@ -23,6 +23,10 @@
     </properties>
     
     <dependencies>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
         <!-- Spring Cloud Gateway (Réactif / WebFlux) -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
@@ -70,6 +74,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
+        </dependency>
+            <!-- Config Server : configuration centralisee -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
     </dependencies>
     

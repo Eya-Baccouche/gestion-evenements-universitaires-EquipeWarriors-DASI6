@@ -1,18 +1,30 @@
 {
   "realm": "events",
   "enabled": true,
-  "displayName": "ESPRIT Campus - Gestion Événements",
+  "displayName": "ESPRIT Campus",
+  "loginTheme": "esprit-campus",
   "sslRequired": "external",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr", "en"],
+  "defaultLocale": "fr",
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
+  "defaultRole": {
+    "name": "default-roles-events",
+    "composites": {
+      "realm": ["ETUDIANT", "PARTICIPANT"]
+    }
+  },
   "roles": {
     "realm": [
       { "name": "ORGANISATEUR", "description": "Organisateur d'événements et compétitions" },
       { "name": "ETUDIANT", "description": "Étudiant participant" },
       { "name": "JURY", "description": "Membre du jury d'évaluation" },
-      { "name": "SPONSOR", "description": "Partenaire / Sponsor" }
+      { "name": "SPONSOR", "description": "Partenaire / Sponsor" },
+      { "name": "ADMIN", "description": "Administrateur (role attendu par les microservices)" },
+      { "name": "PARTICIPANT", "description": "Participant (role attendu par les microservices Feedback et Fidelite)" }
     ]
   },
   "clients": [
@@ -36,8 +48,24 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
-      "redirectUris": ["http://localhost:*", "http://127.0.0.1:*"],
-      "webOrigins": ["*"]
+      "redirectUris": ["*"],
+      "webOrigins": ["*"],
+      "protocolMappers": [
+        {
+          "name": "user_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "user_id",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "user_id",
+            "jsonType.label": "long"
+          }
+        }
+      ]
     }
   ]
 }

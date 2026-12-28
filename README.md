@@ -7,7 +7,7 @@
 
 ## 1. Présentation du Projet
 
-**Gestion des Événements Universitaires** est une plateforme web distribuée dédiée au pilotage complet du cycle de vie des événements académiques et parascolaires (conférences, hackathons, compétitions, ateliers et forums partenaires).
+**Gestion des Événements Universitaires** est une plateforme distribuée dédiée au pilotage complet du cycle de vie des événements académiques et parascolaires (conférences, hackathons, compétitions, ateliers et forums partenaires).
 
 La plateforme couvre les besoins de l'ensemble des acteurs du campus (**Étudiants / Participants**, **Organisateurs / Administrateurs**, **Intervenants / Jurys** et **Sponsors / Partenaires**) :
 * Création, publication et suivi des jauges d'inscription aux événements.
@@ -16,13 +16,13 @@ La plateforme couvre les besoins de l'ensemble des acteurs du campus (**Étudian
 * Gestion des packs de sponsoring, conventions et suivi des partenaires.
 * Affectation des intervenants/jurys et collecte des avis de satisfaction.
 * Programme de fidélité et gamification (points d'engagement, classements et récompenses).
-* Gestion partagée de la logistique matérielle et des stands.
+* Gestion partagée de la logistique matérielle et des stands sponsors.
 
 ---
 
 ## 2. Architecture & Découpage en 7 Microservices
 
-Le système repose sur une architecture microservices appliquant le pattern ***Database-per-Service*** avec une **persistance polyglotte** (MySQL, PostgreSQL, MongoDB) :
+Le système applique le pattern ***Database-per-Service*** avec une **persistance polyglotte** (MySQL, PostgreSQL, MongoDB) et une architecture backend polyglotte (**Java / Spring Boot** et **Python / FastAPI**) :
 
 | Microservice | Dossier | Responsable | Stack Backend | Base de Données | Rôle Clé |
 | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -38,52 +38,82 @@ Le système repose sur une architecture microservices appliquant le pattern ***D
 
 ---
 
-## 3. Socle Commun d'Infrastructure & Sécurité
+## 3. Socle Commun d'Infrastructure, Sécurité & Documentation
 
-L'écosystème technique repose sur **Spring Cloud**, **Keycloak** et **RabbitMQ** :
+L'écosystème technique repose sur **Spring Cloud**, **Keycloak**, **RabbitMQ**, **OpenAPI / Swagger** et **Docker** :
 
-* **Service Registry ([`Backend/eureka-server`](Backend/eureka-server)) :** Netflix Eureka Server assurant l'enregistrement et la découverte dynamique des microservices.
-* **API Gateway ([`Backend/api-gateway`](Backend/api-gateway)) :** Spring Cloud Gateway servant de point d'entrée unique, avec routage dynamique via Eureka et sécurisation centralisée en **OAuth2 Resource Server (JWT)**.
-* **Sécurité & IAM (Keycloak) :** Authentification OAuth2 / OpenID Connect, gestion des tokens JWT et contrôle d'accès par rôles (RBAC).
+* **Service Discovery ([`Backend/eureka-server`](Backend/eureka-server)) :** Netflix Eureka Server assurant l'enregistrement dynamique et le suivi de santé (*heartbeats*) de tous les microservices Java et Python.
+* **API Gateway ([`Backend/api-gateway`](Backend/api-gateway)) :** Spring Cloud Gateway servant de point d'entrée unique :
+  * Routage dynamique `lb://<service-id>` vers les 7 microservices via Eureka.
+  * Sécurisation centralisée en **OAuth2 Resource Server (JWT)** adossée à Keycloak (`jwk-set-uri`) + proxy OIDC (`/realms/**`).
+  * **Portail Swagger / OpenAPI unifié** (`/swagger-ui.html`) agrégeant la documentation des 7 microservices avec bouton **Authorize** (OAuth 2.0 `Client Credentials` et `Bearer JWT`) fonctionnel en local et à distance.
+* **Sécurité & IAM (Keycloak) :** Authentification OAuth 2.0 / OpenID Connect, gestion centralisée du realm **`events`** (`docker/keycloak/events-realm.json`) et sécurisation directe (*Resource Server*) au niveau des microservices.
 * **Config Server ([`Backend/config-server`](Backend/config-server)) :** Spring Cloud Config Server pour la centralisation des configurations applicatives.
-* **Message Broker (RabbitMQ) :** Bus d'événements AMQP pour le découplage asynchrone entre microservices.
+* **Message Broker (RabbitMQ) :** Bus d'événements AMQP (`TopicExchange`) assurant le découplage asynchrone inter-services.
 * **Front-end :** Application web unique développée avec **React (Vite)** consommant l'API Gateway.
-* **Conteneurisation :** Docker & Docker Compose pour l'orchestration complète de la plateforme.
 
 ---
 
 ## 4. Communications Inter-Microservices
 
-Les échanges entre les services combinent deux modes complémentaires :
+Les échanges entre microservices combinent deux modes complémentaires :
 
-* **Communications Synchrones (Spring Cloud OpenFeign + Eureka) :** utilisées pour les validations bloquantes et la récupération de données temps réel (ex. vérification de l'existence d'un événement parent lors de la création d'une compétition ou du dépôt d'un avis, contrôle des salles et disponibilités).
-* **Communications Asynchrones (RabbitMQ — Topic Exchange) :** utilisées pour propager les événements métier sans couplage ni blocage (ex. clôture d'une compétition et attribution automatique de points de victoire dans *Fidélité*, dépôt d'avis, confirmation de participation).
+* **Communications Synchrones (HTTP / REST via OpenFeign / HTTPX + Eureka) :** validations bloquantes et récupération temps réel (vérification d'un événement parent depuis *Compétitions*, *Sponsors*, *Feedback* ou *Logistique*, contrôle des salles dans *Planning*, vérification d'inscription étudiant).
+* **Communications Asynchrones (RabbitMQ — Topic Exchanges) :** propagation événementielle sans couplage :
+  * `hackathon.cree` (*Événements* → *Compétitions & Équipes*)
+  * `competition.gagnee` (*Compétitions & Équipes* → *Fidélité & Récompenses*)
+  * `convention.validee` (*Sponsors* → *Logistique & Équipements*)
+  * `materiel.restitue` (*Logistique & Équipements* → *Événements* & *Sponsors*)
+  * `evenement.cree` / `evenement.annule` (*Événements* → *Planning*, *Logistique*)
 
 ---
 
-## 5. Structure du Dépôt
+## 5. Conteneurisation & Orchestration (Docker / Docker Compose)
+
+L'ensemble de la plateforme est orchestré par [`docker-compose.yml`](docker-compose.yml) selon le principe **1 conteneur = 1 service** :
+
+* **Images officielles Docker Hub (Bases & Infra) :** PostgreSQL (initialisation automatique des bases isolées via `docker/postgres/init-databases.sql`), MySQL (`docker/mysql/init-databases.sql`), MongoDB, RabbitMQ Management et Keycloak (import automatique de `docker/keycloak/events-realm.json` et volume persistant).
+* **Microservices applicatifs :** chaque microservice Spring Boot dispose d'un `Dockerfile` standard basé sur `eclipse-temurin:17` empaquetant son archive `.jar` (`0.0.1-SNAPSHOT`) ; le microservice *Logistique* utilise une image légère `python:3.11-slim`.
+
+### Démarrage rapide avec Docker Compose
+1. Générer les archives `.jar` des microservices Java via Maven (`clean` puis `install`, tests ignorés si les bases ne sont pas démarrées).
+2. Lancer la stack complète depuis la racine du dépôt :
+   ```powershell
+   docker compose up -d --build
+   ```
+3. Vérifier l'enregistrement des services sur le tableau de bord **Eureka**, puis tester l'ensemble des APIs via le **portail Swagger unifié** de l'API Gateway (`/swagger-ui.html`).
+
+---
+
+## 6. Structure du Dépôt
 
 ```text
 gestion-evenements-universitaires/
 ├── Backend/
 │   ├── eureka-server/        # Serveur de découverte Netflix Eureka
-│   ├── api-gateway/          # Passerelle Spring Cloud Gateway + sécurité Keycloak JWT
+│   ├── api-gateway/          # Passerelle Spring Cloud Gateway, Keycloak JWT & Swagger unifié
 │   ├── config-server/        # Serveur de configuration centralisée
-│   ├── evenements/           # Microservice Événements (MySQL)
-│   ├── competitionEquipe/    # Microservice Compétitions & Équipes (PostgreSQL)
-│   ├── sponsors/             # Microservice Sponsors & Partenariats (MySQL)
-│   ├── feedback/             # Microservice Feedback & Intervenants (PostgreSQL)
-│   ├── fidelite/             # Microservice Fidélité & Récompenses (MongoDB)
-│   ├── planning/             # Microservice Planning des Salles (PostgreSQL)
-│   └── logistique/           # Microservice Logistique & Équipements (FastAPI)
+│   ├── evenements/           # Microservice Événements (Spring Boot / MySQL)
+│   ├── competitionEquipe/    # Microservice Compétitions & Équipes (Spring Boot / PostgreSQL)
+│   ├── sponsors/             # Microservice Sponsors & Partenariats (Spring Boot / MySQL)
+│   ├── feedback/             # Microservice Feedback & Intervenants (Spring Boot / PostgreSQL)
+│   ├── fidelite/             # Microservice Fidélité & Récompenses (Spring Boot / MongoDB)
+│   ├── planning/             # Microservice Planning des Salles (Spring Boot / PostgreSQL)
+│   └── logistique/           # Microservice Logistique & Équipements (Python FastAPI / PostgreSQL)
+├── docker/
+│   ├── keycloak/             # Structure du realm OIDC (events-realm.json)
+│   ├── mysql/                # Script d'initialisation des bases MySQL
+│   └── postgres/             # Script d'initialisation des bases PostgreSQL
 ├── Documentation/
 │   └── Diagrams/             # Diagrammes UML et architecture globale
+├── Frontend/                 # Application front-end React (Vite)
+├── docker-compose.yml        # Orchestration multi-conteneurs de la plateforme
 └── README.md                 # Documentation globale du projet
 ```
 
 ---
 
-## 6. Diagrammes du Projet
+## 7. Diagrammes du Projet
 
 Tous les diagrammes de conception et d'architecture sont disponibles dans [`Documentation/Diagrams/`](Documentation/Diagrams) :
 
@@ -95,7 +125,7 @@ Tous les diagrammes de conception et d'architecture sont disponibles dans [`Docu
 
 ---
 
-## 7. Organisation Git de l'Équipe
+## 8. Organisation Git de l'Équipe
 
 * Chaque membre développe son microservice sur sa propre branche dédiée avant fusion par Pull Request vers `main`.
-* La documentation spécifique à chaque service (endpoints, entités, lancement local) est maintenue dans `Backend/<nom-du-service>/README.md` afin de conserver ce `README.md` racine propre et global.
+* La documentation spécifique à chaque service (endpoints, entités, sécurité, lancement local et Docker) est maintenue dans `Backend/<nom-du-service>/README.md`.

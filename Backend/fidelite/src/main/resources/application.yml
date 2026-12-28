@@ -53,3 +53,13 @@ fidelite:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+# Metriques pour Prometheus
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: fidelite
