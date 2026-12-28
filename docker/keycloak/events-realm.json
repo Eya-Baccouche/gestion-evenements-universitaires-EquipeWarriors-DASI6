@@ -3,7 +3,7 @@
   "enabled": true,
   "displayName": "ESPRIT Campus",
   "loginTheme": "esprit-campus",
-  "sslRequired": "external",
+  "sslRequired": "none",
   "registrationAllowed": true,
   "internationalizationEnabled": true,
   "supportedLocales": ["fr", "en"],
@@ -19,6 +19,14 @@
   },
   "roles": {
     "realm": [
+      {
+        "name": "default-roles-events",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "composites": {
+          "realm": ["ETUDIANT", "PARTICIPANT"]
+        }
+      },
       { "name": "ORGANISATEUR", "description": "Organisateur d'événements et compétitions" },
       { "name": "ETUDIANT", "description": "Étudiant participant" },
       { "name": "JURY", "description": "Membre du jury d'évaluation" },
@@ -27,6 +35,73 @@
       { "name": "PARTICIPANT", "description": "Participant (role attendu par les microservices Feedback et Fidelite)" }
     ]
   },
+  "users": [
+    {
+      "username": "admin-warriors",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Warriors",
+      "email": "admin.warriors@esprit.tn",
+      "attributes": { "user_id": ["1"] },
+      "credentials": [
+        { "type": "password", "value": "admin123", "temporary": false }
+      ],
+      "realmRoles": ["ADMIN", "ORGANISATEUR", "JURY", "SPONSOR", "ETUDIANT", "PARTICIPANT"]
+    },
+    {
+      "username": "organisateur",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Eya",
+      "lastName": "Organisatrice",
+      "email": "organisateur@esprit.tn",
+      "attributes": { "user_id": ["2"] },
+      "credentials": [
+        { "type": "password", "value": "orga123", "temporary": false }
+      ],
+      "realmRoles": ["ORGANISATEUR"]
+    },
+    {
+      "username": "etudiant",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Amine",
+      "lastName": "Etudiant",
+      "email": "etudiant@esprit.tn",
+      "attributes": { "user_id": ["3"] },
+      "credentials": [
+        { "type": "password", "value": "etudiant123", "temporary": false }
+      ],
+      "realmRoles": ["ETUDIANT", "PARTICIPANT"]
+    },
+    {
+      "username": "jury",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sami",
+      "lastName": "Jury",
+      "email": "jury@esprit.tn",
+      "attributes": { "user_id": ["4"] },
+      "credentials": [
+        { "type": "password", "value": "jury123", "temporary": false }
+      ],
+      "realmRoles": ["JURY"]
+    },
+    {
+      "username": "sponsor",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ines",
+      "lastName": "Sponsor",
+      "email": "sponsor@esprit.tn",
+      "attributes": { "user_id": ["5"] },
+      "credentials": [
+        { "type": "password", "value": "sponsor123", "temporary": false }
+      ],
+      "realmRoles": ["SPONSOR"]
+    }
+  ],
   "clients": [
     {
       "clientId": "api-gateway",

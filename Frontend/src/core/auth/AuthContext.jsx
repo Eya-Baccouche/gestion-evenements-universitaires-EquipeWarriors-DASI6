@@ -12,6 +12,16 @@ const ROLE_LABELS = {
   PARTICIPANT: 'Étudiant',
 };
 
+function numericIdFromSub(sub) {
+  if (!sub) return 1;
+  let h = 0;
+  for (let i = 0; i < sub.length; i += 1) {
+    h = (Math.imul(31, h) + sub.charCodeAt(i)) | 0;
+  }
+  const positive = h & 0x7fffffff;
+  return positive === 0 ? 1 : positive;
+}
+
 function extractUser(kc) {
   if (!kc?.authenticated || !kc.tokenParsed) return null;
   const parsed = kc.tokenParsed;
@@ -20,8 +30,9 @@ function extractUser(kc) {
     .map((r) => r.toUpperCase())
     .filter((r) => Object.keys(ROLE_LABELS).includes(r));
 
+  const rolePriority = ['ADMIN', 'ORGANISATEUR', 'JURY', 'SPONSOR', 'ETUDIANT', 'PARTICIPANT'];
   const primaryRole =
-    appRoles.find((r) => ['ADMIN', 'ORGANISATEUR', 'JURY', 'SPONSOR', 'ETUDIANT', 'PARTICIPANT'].includes(r)) ||
+    rolePriority.find((r) => appRoles.includes(r)) ||
     'ETUDIANT';
 
   const fullName =
@@ -32,7 +43,9 @@ function extractUser(kc) {
 
   const parsedNumericId = Number(parsed.user_id);
   const numericId =
-    Number.isFinite(parsedNumericId) && parsedNumericId > 0 ? parsedNumericId : 1;
+    Number.isFinite(parsedNumericId) && parsedNumericId > 0
+      ? parsedNumericId
+      : numericIdFromSub(parsed.sub);
 
   return {
     id: numericId,

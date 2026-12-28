@@ -8,8 +8,10 @@ import com.esprit.competitions.repository.EquipeRepository;
 import com.esprit.competitions.repository.MembreEquipeRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 
@@ -26,14 +28,14 @@ public class SmartMatchingService {
     @Transactional
     public CandidatureSolo postulerSolo(CandidatureSoloDTO dto) {
         Competition competition = competitionRepository.findById(dto.getCompetitionId())
-                .orElseThrow(() -> new RuntimeException("Compétition introuvable"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compétition introuvable"));
 
         if (membreEquipeRepository.existsByEquipeCompetitionIdAndUserId(dto.getCompetitionId(), dto.getUserId())) {
-            throw new RuntimeException("Vous appartenez déjà à une équipe pour cette compétition");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Vous appartenez déjà à une équipe pour cette compétition");
         }
 
         if (candidatureRepository.existsByCompetitionIdAndUserId(dto.getCompetitionId(), dto.getUserId())) {
-            throw new RuntimeException("Vous avez déjà une candidature solo en cours pour cette compétition");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Vous avez déjà une candidature solo en cours pour cette compétition");
         }
 
         CandidatureSolo candidature = CandidatureSolo.builder()
@@ -55,7 +57,7 @@ public class SmartMatchingService {
      */
     public List<Equipe> trouverEquipesCompatibles(Long candidatureId) {
         CandidatureSolo candidature = candidatureRepository.findById(candidatureId)
-                .orElseThrow(() -> new RuntimeException("Candidature introuvable"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Candidature introuvable"));
 
         List<Equipe> toutesEquipes = equipeRepository.findByCompetitionId(candidature.getCompetition().getId());
         List<Equipe> equipesCompatibles = new ArrayList<>();

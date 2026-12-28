@@ -24,11 +24,16 @@ public class CurrentUser {
         if (valeur == null) {
             valeur = jwt.getSubject();
         }
+        if (valeur == null) {
+            throw new IllegalArgumentException("Le jeton ne contient ni '" + claim + "' ni 'sub'");
+        }
+        String texte = String.valueOf(valeur).trim();
         try {
-            return Long.valueOf(String.valueOf(valeur));
+            return Long.valueOf(texte);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Le jeton ne contient pas d'id numerique : ajouter le claim '"
-                    + claim + "' (Long) dans Keycloak");
+            // Fallback deterministe identique au frontend et a feedback pour les nouveaux inscrits (UUID Keycloak)
+            long positive = (texte.hashCode() & 0x7fffffffL);
+            return positive == 0L ? 1L : positive;
         }
     }
 }

@@ -12,6 +12,8 @@ scrape_configs:
       - { targets: ["sponsors:8083"],          labels: { service: sponsors } }
       - { targets: ["feedback:8084"],          labels: { service: feedback } }
       - { targets: ["fidelite:8086"],          labels: { service: fidelite } }
+      - { targets: ["evenements:8081"],        labels: { service: evenements } }
+      - { targets: ["planning:8085"],          labels: { service: planning } }
 
   # Ce service a un context-path : /Competitions&Equipes
   - job_name: services-competition

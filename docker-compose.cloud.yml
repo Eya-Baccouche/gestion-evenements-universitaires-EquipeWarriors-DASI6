@@ -4,10 +4,7 @@ services:
     image: postgres:15.20-alpine3.24
     container_name: postgres-db
     restart: unless-stopped
-    ports:
-      - "5434:5432"
     environment:
-      - POSTGRES_DB=competitions_db
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
     volumes:
@@ -18,11 +15,8 @@ services:
     image: mysql:8
     container_name: mysql-db
     restart: unless-stopped
-    ports:
-      - "3307:3306"
     environment:
       - MYSQL_ALLOW_EMPTY_PASSWORD=yes
-      - MYSQL_DATABASE=sponsors_db
     volumes:
       - mysql_data:/var/lib/mysql
       - ./docker/mysql/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
@@ -31,18 +25,15 @@ services:
     image: mongodb/mongodb-community-server:7.0-ubi9-slim
     container_name: mongo-db
     restart: unless-stopped
-    ports:
-      - "27018:27017"
     volumes:
       - mongo_data:/data/db
 
-  # ==================== 2. INFRASTRUCTURE (RabbitMQ, Keycloak, Eureka) ====================
+  # ==================== 2. INFRASTRUCTURE (RabbitMQ, Keycloak, Eureka, Config Server) ====================
   rabbitmq:
     image: rabbitmq:4-management-alpine
     container_name: rabbitmq
     restart: unless-stopped
     ports:
-      - "5672:5672"
       - "15672:15672"
     environment:
       - RABBITMQ_DEFAULT_USER=guest
@@ -58,8 +49,12 @@ services:
     environment:
       - KC_BOOTSTRAP_ADMIN_USERNAME=admin
       - KC_BOOTSTRAP_ADMIN_PASSWORD=admin
-      - KC_HOSTNAME_STRICT=false
+      - KC_HTTP_RELATIVE_PATH=/auth
+      - KC_HOSTNAME=https://${PUBLIC_HOST:-esprit-events-warriors.austriaeast.cloudapp.azure.com}/auth
+      - KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true
+      - KC_PROXY_HEADERS=xforwarded
       - KC_HTTP_ENABLED=true
+      - JAVA_OPTS_APPEND=-Xms128m -Xmx512m
     volumes:
       - keycloak_data:/opt/keycloak/data
       - ./docker/keycloak/events-realm.json:/opt/keycloak/data/import/events-realm.json:ro
@@ -71,20 +66,68 @@ services:
     restart: unless-stopped
     ports:
       - "8761:8761"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx256m
 
-  # ==================== 3. MICROSERVICES PRÊTS (Images Docker Hub) ====================
+  config-server:
+    image: baccoucheeya/warriors-config-server:latest
+    container_name: config-server
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx256m
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/8888'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # ==================== 3. MICROSERVICES (Images Docker Hub baccoucheeya/warriors-*) ====================
+  evenements:
+    image: baccoucheeya/warriors-evenements:latest
+    container_name: evenements
+    restart: unless-stopped
+    depends_on:
+      mysql-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx256m
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/evenements_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      - DB_USER=root
+      - DB_PASSWORD=
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
+      - EUREKA_INSTANCE_IP_ADDRESS=evenements
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASS=guest
+      - CONFIG_SERVER_URL=http://config-server:8888
+
   competition-equipe:
     image: baccoucheeya/warriors-competition-equipe:latest
     container_name: competition-equipe
     restart: unless-stopped
-    ports:
-      - "8082:8082"
     depends_on:
-      - postgres-db
-      - rabbitmq
-      - keycloak
-      - eureka-server
+      postgres-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
     environment:
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx256m
       - DB_HOST=postgres-db
       - DB_PORT=5432
       - DB_NAME=competitions_db
@@ -97,20 +140,26 @@ services:
       - RABBITMQ_PORT=5672
       - RABBITMQ_USER=guest
       - RABBITMQ_PASS=guest
-      - KEYCLOAK_JWK_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
+      - KEYCLOAK_JWK_URI=http://keycloak:8080/auth/realms/events/protocol/openid-connect/certs
+      - CONFIG_SERVER_URL=http://config-server:8888
 
   sponsors:
     image: baccoucheeya/warriors-sponsors:latest
     container_name: sponsors
     restart: unless-stopped
-    ports:
-      - "8083:8083"
     depends_on:
-      - mysql-db
-      - rabbitmq
-      - keycloak
-      - eureka-server
+      mysql-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
     environment:
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx256m
       - SPRING_PROFILES_ACTIVE=dev
       - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/sponsors_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
       - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.MySQLDialect
@@ -120,33 +169,106 @@ services:
       - EUREKA_INSTANCE_IP_ADDRESS=sponsors
       - RABBITMQ_HOST=rabbitmq
       - EVENEMENTS_SERVICE_URL=http://evenements:8081
-      - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
+      - KEYCLOAK_ISSUER_URI=https://${PUBLIC_HOST:-esprit-events-warriors.austriaeast.cloudapp.azure.com}/auth/realms/events
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/auth/realms/events/protocol/openid-connect/certs
+      - CONFIG_SERVER_URL=http://config-server:8888
+
+  feedback:
+    image: baccoucheeya/warriors-feedback:latest
+    container_name: feedback
+    restart: unless-stopped
+    depends_on:
+      postgres-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx256m
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-db:5432/feedbackdb
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres
+      - RABBITMQ_HOST=rabbitmq
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
+      - EUREKA_INSTANCE_IP_ADDRESS=feedback
+      - CONFIG_SERVER_URL=http://config-server:8888
+      - KEYCLOAK_ISSUER_URI=https://${PUBLIC_HOST:-esprit-events-warriors.austriaeast.cloudapp.azure.com}/auth/realms/events
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/auth/realms/events/protocol/openid-connect/certs
+
+  planning:
+    image: baccoucheeya/warriors-planning:latest
+    container_name: planning
+    restart: unless-stopped
+    depends_on:
+      postgres-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx256m
+      - SERVER_PORT=8085
+      - DB_HOST=postgres-db
+      - DB_PORT=5432
+      - DB_NAME=planning_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
+      - EUREKA_INSTANCE_IP_ADDRESS=planning
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASS=guest
+      - CONFIG_SERVER_URL=http://config-server:8888
+      - KEYCLOAK_ISSUER_URI=https://${PUBLIC_HOST:-esprit-events-warriors.austriaeast.cloudapp.azure.com}/auth/realms/events
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/auth/realms/events/protocol/openid-connect/certs
 
   fidelite:
     image: baccoucheeya/warriors-fidelite:latest
     container_name: fidelite
     restart: unless-stopped
-    ports:
-      - "8086:8086"
     depends_on:
-      - mongo-db
-      - rabbitmq
-      - keycloak
-      - eureka-server
+      mongo-db:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
     environment:
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx256m
       - SPRING_PROFILES_ACTIVE=dev
       - MONGODB_URI=mongodb://mongo-db:27017/fidelite
       - EUREKA_URL=http://eureka-server:8761/eureka
+      - EUREKA_HOST=eureka-server
+      - EUREKA_PORT=8761
       - EUREKA_INSTANCE_IP_ADDRESS=fidelite
       - RABBITMQ_HOST=rabbitmq
-      - KEYCLOAK_ISSUER_URI=http://localhost:9090/realms/events
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - KEYCLOAK_ISSUER_URI=https://${PUBLIC_HOST:-esprit-events-warriors.austriaeast.cloudapp.azure.com}/auth/realms/events
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/auth/realms/events/protocol/openid-connect/certs
 
   logistique:
     image: baccoucheeya/warriors-logistique:latest
     container_name: logistique
     restart: unless-stopped
-    ports:
-      - "8087:8087"
     depends_on:
       - postgres-db
       - rabbitmq
@@ -175,21 +297,66 @@ services:
     ports:
       - "8090:8090"
     depends_on:
-      - eureka-server
-      - keycloak
-      - competition-equipe
-      - sponsors
-      - fidelite
-      - logistique
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      evenements:
+        condition: service_started
+      competition-equipe:
+        condition: service_started
+      sponsors:
+        condition: service_started
+      feedback:
+        condition: service_started
+      planning:
+        condition: service_started
+      fidelite:
+        condition: service_started
+      logistique:
+        condition: service_started
     environment:
+      - JAVA_TOOL_OPTIONS=-Xms96m -Xmx256m
       - EUREKA_HOST=eureka-server
       - EUREKA_PORT=8761
       - EUREKA_INSTANCE_IP_ADDRESS=api-gateway
       - KEYCLOAK_INTERNAL_URL=http://keycloak:8080
-      - KEYCLOAK_JWK_URI=http://keycloak:8080/realms/events/protocol/openid-connect/certs
+      - KEYCLOAK_JWK_URI=http://keycloak:8080/auth/realms/events/protocol/openid-connect/certs
+      - CONFIG_SERVER_URL=http://config-server:8888
+
+  # ==================== 5. FRONTEND (React + Nginx) & HTTPS (Caddy / Let's Encrypt) ====================
+  frontend:
+    image: baccoucheeya/warriors-frontend:latest
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-gateway
+      - keycloak
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - frontend
+      - api-gateway
+      - keycloak
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
 
 volumes:
   postgres_data:
   mysql_data:
   mongo_data:
   keycloak_data:
+  caddy_data:
+  caddy_config:

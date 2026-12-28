@@ -1,0 +1,35 @@
+esprit-events-warriors.austriaeast.cloudapp.azure.com {
+    # Keycloak HTTPS (/auth)
+    handle /auth* {
+        reverse_proxy keycloak:8080
+    }
+
+    # Support du bouton Authorize (OAuth2) dans Swagger UI (/realms/** -> Keycloak /auth/realms/**)
+    handle /realms/* {
+        rewrite * /auth{uri}
+        reverse_proxy keycloak:8080
+    }
+
+    # Config Server HTTPS (/config/application/default)
+    handle_path /config/* {
+        reverse_proxy config-server:8888
+    }
+
+    # API Gateway pour le Frontend React (/api-gw/*)
+    handle_path /api-gw/* {
+        reverse_proxy api-gateway:8090
+    }
+
+    # Swagger unifie + Try it out en HTTPS (sans collision avec les routes React en francais)
+    @gateway_direct {
+        path /swagger-ui* /webjars/* /v3/api-docs* /events /events/* /registrations /registrations/* /speakers /speakers/* /assignments /assignments/* /Competitions&Equipes/* /api/* /loyalty /loyalty/* /rewards /rewards/*
+    }
+    handle @gateway_direct {
+        reverse_proxy api-gateway:8090
+    }
+
+    # Frontend React (SPA)
+    handle {
+        reverse_proxy frontend:80
+    }
+}
