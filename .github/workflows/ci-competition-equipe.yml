@@ -1,0 +1,32 @@
+name: CI - CompetitionEquipe (Build & Docker)
+
+on:
+  push:
+    branches: [competitions-equipes, main]
+  pull_request:
+    branches: [competitions-equipes, main]
+  workflow_dispatch:
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build competitionEquipe JAR (Maven)
+        run: mvn -B -f Backend/competitionEquipe/pom.xml clean package -DskipTests
+
+      - name: Build competitionEquipe Docker image
+        run: docker build -t competition-equipe:ci ./Backend/competitionEquipe
+
+      - name: Validate docker-compose.yml
+        run: docker compose -f docker-compose.yml config -q

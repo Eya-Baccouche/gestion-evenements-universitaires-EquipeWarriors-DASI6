@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: 'competition-equipe'
+    metrics_path: '/Competitions&Equipes/actuator/prometheus'
+    static_configs:
+      - targets: ['competition-equipe:8082']
+        labels:
+          service: 'competitionEquipe'
