@@ -42,4 +42,9 @@ public class InscriptionController {
         inscriptionService.annuler(id);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/registrations/check-in")
+    public ResponseEntity<InscriptionResponse> checkIn(@RequestParam String qrCode) {
+        return ResponseEntity.ok(inscriptionService.checkIn(qrCode));
+    }
 }

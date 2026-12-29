@@ -18,4 +18,6 @@ public interface InscriptionRepository extends JpaRepository<Inscription, Long> 
     List<Inscription> findByEvenementId(Long evenementId);
 
     Optional<Inscription> findByEvenementIdAndParticipantId(Long evenementId, Long participantId);
+
+    Optional<Inscription> findByQrCode(String qrCode);
 }

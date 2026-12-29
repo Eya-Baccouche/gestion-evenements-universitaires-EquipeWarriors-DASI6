@@ -131,4 +131,23 @@ public class InscriptionServiceImpl implements InscriptionService {
                 .evenementDateFin(e != null ? e.getDateFin() : null)
                 .build();
     }
+
+    @Override
+    public InscriptionResponse checkIn(String qrCode) {
+        Inscription inscription = inscriptionRepository.findByQrCode(qrCode)
+                .orElseThrow(() -> new NotFoundException("QR code inconnu."));
+
+        if (inscription.getStatut() == StatutInscription.ANNULEE) {
+            throw new ConflictException("Cette inscription est annulée.");
+        }
+        if (Boolean.TRUE.equals(inscription.getPresent())) {
+            throw new ConflictException("La présence est déjà enregistrée.");
+        }
+
+        inscription.setPresent(true);
+        inscription.setDateCheckIn(LocalDateTime.now());
+        Inscription saved = inscriptionRepository.save(inscription);
+        evenementEventProducer.publierPresence(saved);
+        return toResponse(saved);
+    }
 }
