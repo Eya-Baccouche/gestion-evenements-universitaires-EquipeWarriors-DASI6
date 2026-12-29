@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: evenements
+    metrics_path: /actuator/prometheus
+    # Decouvre chaque instance par le DNS de Docker
+    dns_sd_configs:
+      - names: ["evenements"]
+        type: A
+        port: 8081

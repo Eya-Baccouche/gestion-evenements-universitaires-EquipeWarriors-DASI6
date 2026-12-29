@@ -12,4 +12,6 @@ public interface InscriptionService {
     InscriptionResponse getById(Long id);
     InscriptionResponse getByEvenementAndParticipant(Long evenementId, Long participantId);
     void annuler(Long id);
+
+    InscriptionResponse checkIn(String qrCode);
 }
