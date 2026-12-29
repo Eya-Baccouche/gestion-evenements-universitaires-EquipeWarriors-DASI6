@@ -1,11 +1,49 @@
+# Prometheus : collecte /actuator/prometheus de tous les microservices Spring toutes les 5 secondes.
 global:
   scrape_interval: 5s
   evaluation_interval: 5s
 
 scrape_configs:
+  # 1. Compétitions & Équipes (context-path : /Competitions&Equipes)
   - job_name: 'competition-equipe'
     metrics_path: '/Competitions&Equipes/actuator/prometheus'
     static_configs:
       - targets: ['competition-equipe:8082']
         labels:
-          service: 'competitionEquipe'
+          service: 'competition-equipe'
+
+  # 2. Événements (découverte DNS Docker pour supporter plusieurs réplicas / load balancing)
+  - job_name: 'evenements'
+    metrics_path: '/actuator/prometheus'
+    dns_sd_configs:
+      - names: ['evenements']
+        type: A
+        port: 8081
+    relabel_configs:
+      - target_label: service
+        replacement: 'evenements'
+
+  # 3. Sponsors & Partenariats
+  - job_name: 'sponsors'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['sponsors:8083']
+        labels:
+          service: 'sponsors'
+
+  # 4. Autres microservices et infrastructure Spring Cloud
+  - job_name: 'services'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['api-gateway:8090']
+        labels: { service: 'api-gateway' }
+      - targets: ['eureka-server:8761']
+        labels: { service: 'eureka-server' }
+      - targets: ['config-server:9999']
+        labels: { service: 'config-server' }
+      - targets: ['feedback:8084']
+        labels: { service: 'feedback' }
+      - targets: ['fidelite:8086']
+        labels: { service: 'fidelite' }
+      - targets: ['planning:8085']
+        labels: { service: 'planning' }

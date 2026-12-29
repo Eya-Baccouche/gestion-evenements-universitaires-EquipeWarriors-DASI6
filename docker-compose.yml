@@ -382,8 +382,9 @@ services:
       - "--web.external-url=/prometheus"
     volumes:
       - ./docker/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
     depends_on:
-      - competition-equipe
+      - api-gateway
 
   grafana:
     image: grafana/grafana:latest
@@ -395,7 +396,7 @@ services:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
-      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/dashboards/competition-equipe.json
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/dashboards/campus-services.json
     volumes:
       - grafana_data:/var/lib/grafana
       - ./docker/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -408,4 +409,5 @@ volumes:
   mysql_data:
   mongo_data:
   keycloak_data:
+  prometheus_data:
   grafana_data:
