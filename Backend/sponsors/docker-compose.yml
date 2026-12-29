@@ -1,0 +1,86 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sponsors-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: sponsors_db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    ports:
+      - "3307:3306"
+    volumes:
+      - sponsors_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  sponsors:
+    build: .
+    container_name: sponsors-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+    environment:
+      SERVER_PORT: 8083
+
+      # Base de donnees locale (conteneur mysql ci-dessus)
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/sponsors_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+
+      # Enregistrement Eureka sur le PC central (multi-PC)
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${CENTRAL_IP}:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: ${MY_IP}
+
+      # RabbitMQ sur le PC central
+      SPRING_RABBITMQ_HOST: ${CENTRAL_IP}
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+
+      # Keycloak sur le PC central
+      KEYCLOAK_ISSUER_URI: http://${CENTRAL_IP}:9090/realms/events
+
+      # Service Evenements (via Gateway ou IP du PC hebergeant evenements)
+      EVENEMENTS_SERVICE_URL: ${EVENEMENTS_SERVICE_URL:-http://${CENTRAL_IP}:8081/evenements}
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: sponsors-prometheus
+    restart: unless-stopped
+    ports:
+      - "9091:9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - sponsors
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: sponsors-grafana
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/dashboards/sponsors.json
+    volumes:
+      - sponsors_grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+volumes:
+  sponsors_mysql_data:
+  sponsors_grafana_data:
