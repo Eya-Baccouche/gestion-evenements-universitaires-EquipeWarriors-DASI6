@@ -51,7 +51,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(up{job=~\"services|competition-equipe|evenements|sponsors\"})",
+     "expr": "sum(up{job=~\"services|competition-equipe|evenements|sponsors|feedback\"})",
      "instant": true
     }
    ]
@@ -97,7 +97,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "count(up{job=~\"services|competition-equipe|evenements|sponsors\"}==0) or vector(0)",
+     "expr": "count(up{job=~\"services|competition-equipe|evenements|sponsors|feedback\"}==0) or vector(0)",
      "instant": true
     }
    ]

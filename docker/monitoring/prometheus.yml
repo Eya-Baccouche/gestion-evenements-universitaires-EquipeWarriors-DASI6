@@ -31,7 +31,15 @@ scrape_configs:
         labels:
           service: 'sponsors'
 
-  # 4. Autres microservices et infrastructure Spring Cloud
+  # 4. Feedback & Intervenants (avec disjoncteur Resilience4j)
+  - job_name: 'feedback'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['feedback:8084']
+        labels:
+          service: 'feedback'
+
+  # 5. Autres microservices et infrastructure Spring Cloud
   - job_name: 'services'
     metrics_path: '/actuator/prometheus'
     static_configs:
@@ -41,8 +49,6 @@ scrape_configs:
         labels: { service: 'eureka-server' }
       - targets: ['config-server:9999']
         labels: { service: 'config-server' }
-      - targets: ['feedback:8084']
-        labels: { service: 'feedback' }
       - targets: ['fidelite:8086']
         labels: { service: 'fidelite' }
       - targets: ['planning:8085']
